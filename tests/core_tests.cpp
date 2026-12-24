@@ -490,6 +490,47 @@ void testBlockMapAndChunk() {
         check(dok && d.eof(), "LevelChunk subchunk remapped to v8/1.16");
     }
 
+    // 未知 rid 走 resolveBlock 按坐标采样补 state
+    {
+        TranslateCtx c3;
+        c3.mapBlockState = [](std::uint32_t rid) -> std::uint32_t {
+            return rid == 102 ? 5899u : kState116Fallback;
+        };
+        c3.resolveBlock = [](std::uint32_t rid, std::int32_t cx, std::int32_t cz, std::uint32_t section,
+                             std::uint32_t lx, std::uint32_t ly, std::uint32_t lz, std::uint32_t& out) {
+            if (rid == 101 && cx == 3 && cz == -2 && section == 0 && lx == 0 && ly == 0 && lz == 0) {
+                out = 4140;
+                return true;
+            }
+            return false;
+        };
+        auto out3 = translatePacket("LevelChunkPacket", src.bytes(), kSrcVer, kDstVer, c3);
+        check(out3.has_value(), "LevelChunk resolved frame");
+        if (out3) {
+            Reader r(*out3);
+            std::int32_t x = 0, z = 0;
+            std::uint32_t subn = 0, dataLen = 0;
+            bool caching = true;
+            bool ok = r.readVarInt(x) && r.readVarInt(z) && r.readUnsignedVarInt(subn) && r.readBool(caching);
+            ok &= r.readUnsignedVarInt(dataLen) && dataLen > 256;
+            std::span<const std::uint8_t> data;
+            ok &= r.readSpan(dataLen, data);
+            Reader d(data);
+            std::uint8_t count = 0, ver = 0, layers = 0, header = 0, bits = 0;
+            std::uint32_t n = 0;
+            std::int32_t p0 = 0, p1 = 0;
+            d.readByte(count);
+            d.readByte(ver);
+            d.readByte(layers);
+            d.readByte(header);
+            d.readByte(bits);
+            d.readUnsignedVarInt(n);
+            ok &= d.readI32(p0) && p0 == 4140;
+            ok &= d.readI32(p1) && p1 == 5899;
+            check(ok, "LevelChunk unknown rid resolved by coords");
+        }
+    }
+
     // 调色板里是 1.16 不认识的 state 时，整块数据作废（返回空 data）
     {
         TranslateCtx bad;

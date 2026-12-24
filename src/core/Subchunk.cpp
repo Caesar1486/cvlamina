@@ -13,11 +13,37 @@ void appendI32Le(std::vector<std::uint8_t>& out, std::uint32_t v) {
     out.push_back(static_cast<std::uint8_t>((v >> 24) & 0xFF));
 }
 
+// 从打包位流里找每个调色板项首次出现的位置；没解出位流时全 0。
+std::vector<std::uint32_t> firstPositions(std::span<const std::uint8_t> body,
+                                          std::uint8_t                   bits,
+                                          std::size_t                    paletteSize) {
+    std::vector<std::uint32_t> out(paletteSize, 0);
+    std::vector<bool>          seen(paletteSize, false);
+    if (bits == 0 || paletteSize <= 1) return out;
+    std::uint32_t per  = 32 / bits;
+    std::uint32_t mask = (1u << bits) - 1u;
+    std::uint32_t idx  = 0;
+    for (std::size_t off = 0; off + 4 <= body.size() && idx < 4096; off += 4) {
+        std::uint32_t word = static_cast<std::uint32_t>(body[off]) | (static_cast<std::uint32_t>(body[off + 1]) << 8) |
+                             (static_cast<std::uint32_t>(body[off + 2]) << 16) |
+                             (static_cast<std::uint32_t>(body[off + 3]) << 24);
+        for (std::uint32_t k = 0; k < per && idx < 4096; ++k, ++idx) {
+            std::uint32_t pi = (word >> (k * bits)) & mask;
+            if (pi < paletteSize && !seen[pi]) {
+                seen[pi] = true;
+                out[pi]  = idx;
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 bool remapChunkV8To116(std::span<const std::uint8_t>                                data,
                        std::function<std::uint32_t(std::uint32_t)> const&           ridToState,
-                       std::vector<std::uint8_t>&                                   out) {
+                       std::vector<std::uint8_t>&                                   out,
+                       BlockResolver const*                                         resolver) {
     out.clear();
     Reader r(data);
     std::uint8_t count = 0;
@@ -57,8 +83,21 @@ bool remapChunkV8To116(std::span<const std::uint8_t>                            
 
             out.push_back(header);
             out.push_back(bits);
-            if (runtime)
-                for (auto& v : palette) v = static_cast<std::int32_t>(ridToState(static_cast<std::uint32_t>(v)));
+            if (runtime) {
+                std::vector<std::uint32_t> firstPos;
+                if (resolver && multi) firstPos = firstPositions(body, bits, palette.size());
+                for (std::size_t pi = 0; pi < palette.size(); ++pi) {
+                    std::uint32_t rid   = static_cast<std::uint32_t>(palette[pi]);
+                    std::uint32_t state = ridToState(rid);
+                    if (state == kState116Fallback && resolver) {
+                        std::uint32_t pos = multi && pi < firstPos.size() ? firstPos[pi] : 0;
+                        std::uint32_t lx = pos >> 8, lz = (pos >> 4) & 0x0F, ly = pos & 0x0F;
+                        std::uint32_t resolved = 0;
+                        if ((*resolver)(rid, s, lx, ly, lz, resolved)) state = resolved;
+                    }
+                    palette[pi] = static_cast<std::int32_t>(state);
+                }
+            }
             if (multi) {
                 Writer w;
                 w.writeUnsignedVarInt(static_cast<std::uint32_t>(palette.size()));

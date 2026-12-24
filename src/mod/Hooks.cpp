@@ -22,6 +22,7 @@
 #include "mc/network/ServerNetworkHandler.h"
 #include "mc/network/packet/LoginPacket.h"
 #include "mc/network/packet/RequestNetworkSettingsPacket.h"
+#include "mod/BlockSampler.h"
 #include "mod/ModState.h"
 
 namespace crossversion {
@@ -63,6 +64,17 @@ bool translateForSession(std::string const& key, ::Packet const& packet, std::ve
     auto const& raw = stream.mBuffer;
 
     core::TranslateCtx ctx;
+    ctx.mapBlockState = [](std::uint32_t rid) { return state116ForRuntimeId(rid); };
+    ctx.resolveBlock  = [](std::uint32_t rid,
+                           std::int32_t  cx,
+                           std::int32_t  cz,
+                           std::uint32_t section,
+                           std::uint32_t lx,
+                           std::uint32_t ly,
+                           std::uint32_t lz,
+                           std::uint32_t& stateOut) {
+        return resolveChunkBlock(rid, cx, cz, section, lx, ly, lz, stateOut);
+    };
     ctx.startGame.version   = "1.16.201";
     ctx.startGame.levelId   = "Bedrock level";
     ctx.startGame.levelName = "Bedrock level";

@@ -789,7 +789,16 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
     std::vector<std::uint8_t> mapped;
     bool remapped = false;
     if (dstVer >= 419 && dstVer < 431 && ctx.mapBlockState) {
-        if (remapChunkV8To116(data, ctx.mapBlockState, mapped) && validV8States116(mapped, isKnownState116))
+        BlockResolver        resolver;
+        BlockResolver const* resolverPtr = nullptr;
+        if (ctx.resolveBlock) {
+            resolver = [&ctx, x, z](std::uint32_t rid, std::uint32_t section, std::uint32_t lx, std::uint32_t ly,
+                                    std::uint32_t lz, std::uint32_t& stateOut) {
+                return ctx.resolveBlock(rid, x, z, section, lx, ly, lz, stateOut);
+            };
+            resolverPtr = &resolver;
+        }
+        if (remapChunkV8To116(data, ctx.mapBlockState, mapped, resolverPtr) && validV8States116(mapped, isKnownState116))
             remapped = true;
         else
             mapped.clear();

@@ -25,8 +25,15 @@ struct TranslateCtx {
     std::function<std::uint32_t(std::uint32_t)> mapBlockState;
     // AddItemEntity：1.26 物品网络ID -> 1.16 数字ID
     std::function<std::uint32_t(std::uint32_t)> mapItemId;
-    // LevelChunk：地形重编码（后续接入）
-    std::function<bool(std::span<const std::uint8_t>, int dstVer, std::vector<std::uint8_t>& out)> onLevelChunk;
+    // LevelChunk：调色板里遇到查不到的 rid 时，按首个出现位置向服务端采样（区块坐标 + 子区块内坐标）
+    std::function<bool(std::uint32_t rid,
+                       std::int32_t  chunkX,
+                       std::int32_t  chunkZ,
+                       std::uint32_t section,
+                       std::uint32_t lx,
+                       std::uint32_t ly,
+                       std::uint32_t lz,
+                       std::uint32_t& stateOut)> resolveBlock;
 };
 
 [[nodiscard]] std::optional<std::vector<std::uint8_t>> translatePacket(std::string_view        name,
