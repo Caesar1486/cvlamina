@@ -13,6 +13,9 @@ void resetRuntimeBlocks();
 // 已知返回 state116，未知返回 core::kState116Fallback
 [[nodiscard]] std::uint32_t state116ForRuntimeId(std::uint32_t rid);
 
+// 采样时记下的名字 -> 1.16 数字 ID；不知道这个 rid 或表里没有则返回 core::kUnknownLegacy
+[[nodiscard]] std::uint32_t legacyIdForRuntimeId(std::uint32_t rid);
+
 // 区块坐标 + 子区块内相对坐标 -> 世界坐标，采样并记表
 bool resolveChunkBlock(std::uint32_t rid,
                        std::int32_t  chunkX,

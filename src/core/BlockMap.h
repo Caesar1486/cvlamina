@@ -14,8 +14,12 @@ struct NameId {
 };
 
 inline constexpr std::uint32_t kState116Fallback = 5899;
+inline constexpr std::uint32_t kUnknownLegacy   = 0xFFFFFFFFu;
 
 [[nodiscard]] std::uint32_t state116ForName(std::string_view name);
+
+// 1.16 数字 ID（AddItemEntity 的掉落物 id 换算用）；查不到返回 kUnknownLegacy
+[[nodiscard]] std::uint32_t legacyIdForName(std::string_view name);
 [[nodiscard]] bool          isKnownState116(std::uint32_t state);
 
 } // namespace crossversion::core

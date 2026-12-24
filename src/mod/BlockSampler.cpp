@@ -18,6 +18,7 @@ namespace {
 
 std::mutex                                       gMutex;
 std::unordered_map<std::uint32_t, std::uint32_t> gStates;
+std::unordered_map<std::uint32_t, std::string>   gNames;
 
 // 读一个真实方块：返回它的网络运行时 id 和名字。
 bool sampleBlock(int dimId, int x, int y, int z, std::uint32_t& ridOut, std::string& nameOut) {
@@ -41,6 +42,18 @@ bool sampleBlock(int dimId, int x, int y, int z, std::uint32_t& ridOut, std::str
 void resetRuntimeBlocks() {
     std::lock_guard lock(gMutex);
     gStates.clear();
+    gNames.clear();
+}
+
+std::uint32_t legacyIdForRuntimeId(std::uint32_t rid) {
+    std::string name;
+    {
+        std::lock_guard lock(gMutex);
+        auto            it = gNames.find(rid);
+        if (it == gNames.end()) return core::kUnknownLegacy;
+        name = it->second;
+    }
+    return core::legacyIdForName(name);
 }
 
 std::uint32_t state116ForRuntimeId(std::uint32_t rid) {
@@ -81,6 +94,7 @@ bool resolveChunkBlock(std::uint32_t rid,
         {
             std::lock_guard lock(gMutex);
             gStates[rid] = state;
+            gNames[rid]  = name;
         }
         stateOut = state;
         return state != core::kState116Fallback;

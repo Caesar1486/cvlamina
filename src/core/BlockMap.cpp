@@ -8,6 +8,7 @@ namespace crossversion::core {
 namespace {
 
 #include "core/BlockIds116.inc"
+#include "core/LegacyIds.inc"
 
 struct Alias {
     char const* from;
@@ -40,7 +41,8 @@ constexpr Alias kAlias[] = {
     {"mushroom_stem", "mushroom_stem"},
 };
 
-constexpr std::size_t kBlockCount = sizeof(kBlockIds116) / sizeof(kBlockIds116[0]);
+constexpr std::size_t kBlockCount  = sizeof(kBlockIds116) / sizeof(kBlockIds116[0]);
+constexpr std::size_t kLegacyCount = sizeof(kLegacyIds) / sizeof(kLegacyIds[0]);
 
 std::uint32_t lookup(std::string const& key) {
     auto it = std::lower_bound(kBlockIds116, kBlockIds116 + kBlockCount, key,
@@ -49,7 +51,23 @@ std::uint32_t lookup(std::string const& key) {
     return kState116Fallback;
 }
 
+std::uint32_t lookupLegacy(std::string const& key) {
+    auto it = std::lower_bound(kLegacyIds, kLegacyIds + kLegacyCount, key,
+                               [](NameId const& row, std::string const& k) { return std::string_view(row.name) < k; });
+    if (it != kLegacyIds + kLegacyCount && key == it->name) return it->id;
+    return kUnknownLegacy;
+}
+
 } // namespace
+
+std::uint32_t legacyIdForName(std::string_view name) {
+    auto pos = name.rfind(':');
+    if (pos != std::string_view::npos) name = name.substr(pos + 1);
+    std::string key;
+    key.reserve(name.size());
+    for (char c : name) key.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    return lookupLegacy(key);
+}
 
 std::uint32_t state116ForName(std::string_view name) {
     auto pos = name.rfind(':');

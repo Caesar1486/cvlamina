@@ -14,6 +14,7 @@
 #include "core/StartGame.h"
 #include "core/Translate.h"
 #include "ll/api/memory/Hook.h"
+#include "ll/api/service/Bedrock.h"
 #include "mc/deps/core/utility/BinaryStream.h"
 #include "mc/network/ConnectionRequest.h"
 #include "mc/network/LoopbackPacketSender.h"
@@ -75,6 +76,14 @@ bool translateForSession(std::string const& key, ::Packet const& packet, std::ve
                            std::uint32_t& stateOut) {
         return resolveChunkBlock(rid, cx, cz, section, lx, ly, lz, stateOut);
     };
+    ctx.mapItemId     = [](std::uint32_t nid) {
+        auto legacy = legacyIdForRuntimeId(nid);
+        return legacy == core::kUnknownLegacy ? 0u : legacy;
+    };
+    if (auto level = ll::service::getLevel()) {
+        ctx.startGame.tick = static_cast<std::int64_t>(level->getCurrentTick().tickID);
+    }
+    // spawn：先用 StartGame 头里的玩家位置兜底，下面按包内容再覆盖
     ctx.startGame.version   = "1.16.201";
     ctx.startGame.levelId   = "Bedrock level";
     ctx.startGame.levelName = "Bedrock level";
@@ -93,7 +102,6 @@ bool translateForSession(std::string const& key, ::Packet const& packet, std::ve
                 static_cast<std::int32_t>(std::floor(header.pos[2])),
             };
         }
-        ctx.startGame.tick = 0; // TODO: 接服务端 current tick
     }
 
     auto res = core::translatePacket(
