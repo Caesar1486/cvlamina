@@ -1,6 +1,8 @@
 #include "core/Translate.h"
 
+#include "core/BlockMap.h"
 #include "core/Protocol.h"
+#include "core/Subchunk.h"
 
 namespace crossversion::core {
 namespace {
@@ -751,6 +753,71 @@ bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
     return true;
 }
 
+
+// ---- LevelChunk：1.26 的 v9 子区块换成 1.16 能吃的 v8 调色板 ----
+
+bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx const& ctx) {
+    std::int32_t x = 0, z = 0, dim = 0;
+    std::uint32_t subchunks = 0;
+    if (!r.readVarInt(x) || !r.readVarInt(z) || !r.readVarInt(dim) || !r.readUnsignedVarInt(subchunks)) return false;
+
+    bool          hasLimit = false;
+    std::int32_t  limit = 0;
+    if (srcVer >= 2168) {
+        if (!r.readBool(hasLimit)) return false;
+        if (hasLimit && !r.readVarInt(limit)) return false;
+    }
+    bool caching = false;
+    if (!r.readBool(caching)) return false;
+    std::vector<std::int64_t> blobs;
+    if (srcVer >= 2225 || caching) {
+        std::uint32_t n = 0;
+        if (!r.readUnsignedVarInt(n)) return false;
+        if (caching) {
+            blobs.resize(n);
+            for (auto& b : blobs)
+                if (!r.readI64(b)) return false;
+        }
+    }
+    std::uint32_t dataLen = 0;
+    if (!r.readUnsignedVarInt(dataLen)) return false;
+    std::span<const std::uint8_t> data;
+    if (!r.readSpan(dataLen, data)) return false;
+    bool clientBiomeUpdate = false;
+    if (srcVer >= 2225 && !r.readBool(clientBiomeUpdate)) return false;
+
+    std::vector<std::uint8_t> mapped;
+    bool remapped = false;
+    if (dstVer >= 419 && dstVer < 431 && ctx.mapBlockState) {
+        if (remapChunkV8To116(data, ctx.mapBlockState, mapped) && validV8States116(mapped, isKnownState116))
+            remapped = true;
+        else
+            mapped.clear();
+    } else if (dstVer >= 431) {
+        mapped.assign(data.begin(), data.end());
+        remapped = true;
+    }
+    if (!remapped) mapped.clear();
+
+    w.writeVarInt(x);
+    w.writeVarInt(z);
+    if (dstVer >= 649) w.writeVarInt(dim);
+    w.writeUnsignedVarInt(subchunks);
+    if (dstVer >= 2168) {
+        w.writeBool(hasLimit);
+        if (hasLimit) w.writeVarInt(limit);
+    }
+    w.writeBool(caching);
+    if (caching) {
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(blobs.size()));
+        for (auto b : blobs) w.writeI64(b);
+    }
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(mapped.size()));
+    w.writeBytes(mapped);
+    if (dstVer >= 2225) w.writeBool(clientBiomeUpdate);
+    return true;
+}
+
 // ---- 资源包 ----
 
 Bytes resourcePacksInfo422() {
@@ -903,6 +970,10 @@ std::optional<Bytes> translatePacket(std::string_view              name,
     }
     if (name == "AddPlayerPacket") {
         if (!xAddPlayer(r, w, srcVer, dstVer)) return std::nullopt;
+        return w.take();
+    }
+    if (name == "LevelChunkPacket") {
+        if (!xLevelChunk(r, w, srcVer, dstVer, ctx)) return std::nullopt;
         return w.take();
     }
     if (name == "RemoveActorPacket") {

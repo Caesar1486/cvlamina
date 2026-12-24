@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/Protocol.h"
+#include "core/BlockMap.h"
 #include "core/StartGame.h"
 #include "core/Translate.h"
 
@@ -413,6 +414,100 @@ void testTranslateLoginChain() {
     check(std::string(packetNameById(19)) == "MovePlayerPacket", "packet name lookup");
 }
 
+
+void testBlockMapAndChunk() {
+    check(state116ForName("minecraft:grass_block") == 4140, "state116 grass_block alias");
+    check(state116ForName("stone") == 5899, "state116 stone");
+    check(state116ForName("no_such_block_xyz") == kState116Fallback, "state116 fallback");
+    check(isKnownState116(4140) && !isKnownState116(1), "isKnownState116");
+
+    // 造一个 1.26 的 LevelChunk：1 个 v9 子区块，调色板 2 项
+    std::vector<std::uint8_t> sub;
+    sub.push_back(1);          // data 开头是子区块个数
+    sub.push_back(9);          // 子区块版本
+    sub.push_back(1);          // 层数
+    sub.push_back(3);          // runtime=1, multi=1
+    sub.push_back(4);          // bits
+    sub.push_back(2);          // palette n
+    for (std::int32_t v : {101, 102}) {
+        for (int i = 0; i < 4; ++i) sub.push_back(static_cast<std::uint8_t>((v >> (8 * i)) & 0xFF));
+    }
+    sub.push_back(1);          // words
+    for (auto b : {0x11, 0x22, 0x33, 0x44}) sub.push_back(b);
+    for (int i = 0; i < 10; ++i) sub.push_back(0x7F); // 10 字节尾巴，补到 256
+
+    Writer src;
+    src.writeVarInt(3);
+    src.writeVarInt(-2);
+    src.writeVarInt(0);
+    src.writeUnsignedVarInt(1);
+    src.writeBool(false);      // hasLimit
+    src.writeBool(false);      // caching
+    src.writeUnsignedVarInt(0); // blobs n
+    src.writeUnsignedVarInt(static_cast<std::uint32_t>(sub.size()));
+    src.writeBytes(sub);
+    src.writeBool(false);      // client_biome_update
+
+    TranslateCtx ctx;
+    ctx.mapBlockState = [](std::uint32_t rid) -> std::uint32_t {
+        if (rid == 101) return 4140;
+        if (rid == 102) return 5899;
+        return kState116Fallback;
+    };
+    auto out = translatePacket("LevelChunkPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+    check(out.has_value(), "LevelChunk translated");
+    if (out) {
+        Reader r(*out);
+        std::int32_t x = 0, z = 0;
+        std::uint32_t subn = 0, dataLen = 0;
+        bool caching = true;
+        bool ok = r.readVarInt(x) && x == 3;
+        ok &= r.readVarInt(z) && z == -2;
+        ok &= r.readUnsignedVarInt(subn) && subn == 1;
+        ok &= r.readBool(caching) && !caching;
+        ok &= r.readUnsignedVarInt(dataLen);
+        std::span<const std::uint8_t> data;
+        ok &= r.readSpan(dataLen, data);
+        check(ok && r.eof(), "LevelChunk 419 frame");
+
+        Reader d(data);
+        std::uint8_t count = 0, ver = 0, layers = 0, header = 0, bits = 0;
+        std::uint32_t n = 0, words = 0;
+        std::int32_t p0 = 0, p1 = 0;
+        bool dok = d.readByte(count) && count == 1;
+        dok &= d.readByte(ver) && ver == 8;
+        dok &= d.readByte(layers) && layers == 1;
+        dok &= d.readByte(header) && header == 3;
+        dok &= d.readByte(bits) && bits == 4;
+        dok &= d.readUnsignedVarInt(n) && n == 2;
+        dok &= d.readI32(p0) && p0 == 4140;
+        dok &= d.readI32(p1) && p1 == 5899;
+        dok &= d.readUnsignedVarInt(words) && words == 1;
+        std::span<const std::uint8_t> body;
+        dok &= d.readSpan(4, body) && body[0] == 0x11 && body[3] == 0x44;
+        std::span<const std::uint8_t> tail;
+        dok &= d.readSpan(256, tail) && tail[0] == 0x7F && tail[10] == 0;
+        check(dok && d.eof(), "LevelChunk subchunk remapped to v8/1.16");
+    }
+
+    // 调色板里是 1.16 不认识的 state 时，整块数据作废（返回空 data）
+    {
+        TranslateCtx bad;
+        bad.mapBlockState = [](std::uint32_t) { return 1u; };
+        auto out2 = translatePacket("LevelChunkPacket", src.bytes(), kSrcVer, kDstVer, bad);
+        check(out2.has_value(), "LevelChunk invalid-state still framed");
+        if (out2) {
+            Reader r(*out2);
+            std::int32_t x = 0, z = 0;
+            std::uint32_t subn = 0, dataLen = 99;
+            bool caching = false;
+            bool ok = r.readVarInt(x) && r.readVarInt(z) && r.readUnsignedVarInt(subn);
+            ok &= r.readBool(caching) && r.readUnsignedVarInt(dataLen) && dataLen == 0;
+            check(ok, "LevelChunk invalid state -> empty data");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -423,6 +518,7 @@ int main() {
     testStartGame419();
     testBlockPosVersions();
     testTranslateLoginChain();
+    testBlockMapAndChunk();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }
