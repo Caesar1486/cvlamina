@@ -1,17 +1,17 @@
-# LeviCross
+# CVLamina
 
-LeviCross 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
+CVLamina 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
 
-和 [EndCross](https://github.com/Caesar1486/endcross) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
+和 [CVStone](https://github.com/Caesar1486/cvstone) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
 
 ## English
 
-**LeviCross — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
+**CVLamina — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
 1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway.
 
-[![build](https://github.com/Caesar1486/levicross/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/levicross/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/Caesar1486/levicross)](https://img.shields.io/github/v/release/Caesar1486/levicross)
+[![build](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Caesar1486/cvlamina)](https://img.shields.io/github/v/release/Caesar1486/cvlamina)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![LeviLamina](https://img.shields.io/badge/LeviLamina-26.60.x-lightgrey.svg)
 ![BDS](https://img.shields.io/badge/BDS-1.26.60-lightgrey.svg)
@@ -48,7 +48,7 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 
 ## 安装
 
-从 [Releases](https://github.com/Caesar1486/levicross/releases) 下载 `CrossVersion-server-windows-x64.zip`，解压到 `mods/`：
+从 [Releases](https://github.com/Caesar1486/cvlamina/releases) 下载 `CrossVersion-server-windows-x64.zip`，解压到 `mods/`：
 
 ```
 mods/CrossVersion/CrossVersion.dll
@@ -58,7 +58,7 @@ mods/CrossVersion/manifest.json
 或者用 lip（`lip.toml` 已写好）：
 
 ```bash
-lip install github.com/Caesar1486/levicross
+lip install github.com/Caesar1486/cvlamina
 ```
 
 **网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CrossVersion/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
@@ -155,7 +155,7 @@ g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_
 ## 项目结构
 
 ```
-levicross/
+cvlamina/
   xmake.lua                  xmake 工程（target CrossVersion）
   manifest.json              mod manifest
   lip.toml                   lip 包描述
