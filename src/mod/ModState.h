@@ -7,9 +7,12 @@
 namespace crossversion {
 
 struct ModConfig {
-    bool enabled     = true;
-    int  minProtocol = 419; // 1.16.201
-    int  maxProtocol = 431;
+    bool enabled           = true;
+    int  minProtocol       = 419; // 1.16.201
+    int  maxProtocol       = 431;
+    bool gatewayAutoLaunch = true;  // 启用时自动拉起内置网关
+    int  gatewayPort       = 19140; // 旧客户端连的端口
+    int  upstreamPort      = 0;     // 0 = 19132
 };
 
 [[nodiscard]] ModConfig const& config();

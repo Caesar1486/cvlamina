@@ -154,8 +154,9 @@ LL_TYPE_INSTANCE_HOOK(
         if (inRange(proto)) {
             rememberSession(source.getIPAndPort(), proto);
             packet->mClientNetworkVersion = kSrcVer;
-        } else if (proto == kSrcVer && isSession(source.getIPAndPort())) {
-            // 已经在 RequestNetworkSettings 记过，无需再改
+        } else if (proto == kSrcVer) {
+            // 新客户端直接来登录：同一个 ip:port 之前可能是旧会话，撤掉标记
+            forgetSession(source.getIPAndPort());
         }
     }
     origin(source, packet);

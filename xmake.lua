@@ -18,7 +18,7 @@ end
 
 target("CrossVersion")
     add_rules("@levibuildscript/linkrule")
-    add_rules("@levibuildscript/modpacker", {modVersion = "0.1.0"})
+    add_rules("@levibuildscript/modpacker", {modVersion = "0.2.0"})
     if is_plat("windows") then
         add_defines("NOMINMAX", "UNICODE", "_HAS_CXX23=1")
         add_defines("LL_MEMORY_OPERATORS")
@@ -26,6 +26,7 @@ target("CrossVersion")
         add_cxflags("/EHa", "/utf-8", "/W4", "/w44265", "/w44289", "/w44296", "/w45263",
                     "/w44738", "/w45204")
         set_toolchains("clang-cl")
+        add_syslinks("ws2_32")
     end
     add_packages("levilamina")
     set_kind("shared")

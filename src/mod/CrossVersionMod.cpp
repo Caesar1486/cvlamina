@@ -5,6 +5,7 @@
 
 #include "ll/api/mod/RegisterHelper.h"
 #include "ll/api/service/Bedrock.h"
+#include "mod/Gateway.h"
 #include "mod/Hooks.h"
 #include "mod/ModState.h"
 
@@ -35,6 +36,17 @@ int findInt(std::string const& text, std::string_view key, int fallback) {
     return neg ? -value : value;
 }
 
+bool findBool(std::string const& text, std::string_view key, bool fallback) {
+    auto pos = text.find("\"" + std::string(key) + "\"");
+    if (pos == std::string::npos) return fallback;
+    pos = text.find(':', pos);
+    if (pos == std::string::npos) return fallback;
+    auto t = text.find("true", pos);
+    auto f = text.find("false", pos);
+    if (t == std::string::npos && f == std::string::npos) return fallback;
+    return t != std::string::npos && (f == std::string::npos || t < f);
+}
+
 void loadConfig(std::filesystem::path const& path) {
     std::ifstream in(path);
     if (!in) return;
@@ -43,12 +55,10 @@ void loadConfig(std::filesystem::path const& path) {
     ModConfig cur = crossversion::config();
     cfg.minProtocol = findInt(text, "min_protocol", cur.minProtocol);
     cfg.maxProtocol = findInt(text, "max_protocol", cur.maxProtocol);
-    auto en = text.find("\"enabled\"");
-    if (en != std::string::npos) {
-        auto t = text.find("true", en);
-        auto f = text.find("false", en);
-        cfg.enabled = t != std::string::npos && (f == std::string::npos || t < f);
-    }
+    cfg.gatewayPort = findInt(text, "gateway_listen_port", cur.gatewayPort);
+    cfg.upstreamPort = findInt(text, "upstream_port", cur.upstreamPort);
+    cfg.enabled = findBool(text, "enabled", cur.enabled);
+    cfg.gatewayAutoLaunch = findBool(text, "gateway_auto_launch", cur.gatewayAutoLaunch);
     crossversion::setConfig(cfg);
 }
 
@@ -72,7 +82,10 @@ bool CrossVersionMod::load() {
         out << "{\n"
             << "  \"enabled\": true,\n"
             << "  \"min_protocol\": 419,\n"
-            << "  \"max_protocol\": 431\n"
+            << "  \"max_protocol\": 431,\n"
+            << "  \"gateway_auto_launch\": true,\n"
+            << "  \"gateway_listen_port\": 19140,\n"
+            << "  \"upstream_port\": 0\n"
             << "}\n";
     }
     loadConfig(configPath);
@@ -95,10 +108,17 @@ bool CrossVersionMod::enable() {
     installHooks();
     logger.info("CrossVersion 已启用：协议区间 " + std::to_string(cfg.minProtocol) + " - " +
                 std::to_string(cfg.maxProtocol) + "，钩子已挂上");
+
+    auto gatewayDir = getSelf().getModDir() / "gateway";
+    auto log = [](std::string const& msg) {
+        CrossVersionMod::getInstance().getSelf().getLogger().info("[gateway] " + msg);
+    };
+    startGateway(gatewayDir, log);
     return true;
 }
 
 bool CrossVersionMod::disable() {
+    stopGateway();
     uninstallHooks();
     getSelf().getLogger().info("CrossVersion 已停用");
     return true;
