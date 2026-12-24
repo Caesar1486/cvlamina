@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace crossversion::core {
+namespace cvlamina::core {
 
 class Reader {
 public:
@@ -91,4 +91,4 @@ private:
     return static_cast<std::int64_t>((value >> 1) ^ (~(value & 1) + 1));
 }
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

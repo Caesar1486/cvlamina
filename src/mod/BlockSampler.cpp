@@ -13,7 +13,7 @@
 #include "mc/world/level/dimension/Dimension.h"
 #include "mc/world/level/dimension/DimensionType.h"
 
-namespace crossversion {
+namespace cvlamina {
 namespace {
 
 std::mutex                                       gMutex;
@@ -102,4 +102,4 @@ bool resolveChunkBlock(std::uint32_t rid,
     return false;
 }
 
-} // namespace crossversion
+} // namespace cvlamina

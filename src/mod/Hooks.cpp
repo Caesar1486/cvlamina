@@ -29,7 +29,7 @@
 #include "mod/BlockSampler.h"
 #include "mod/ModState.h"
 
-namespace crossversion {
+namespace cvlamina {
 namespace {
 
 using core::kDstVer;
@@ -198,4 +198,4 @@ void uninstallHooks() {
     CvRequestNetworkSettingsHook::unhook();
 }
 
-} // namespace crossversion
+} // namespace cvlamina

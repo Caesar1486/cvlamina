@@ -4,14 +4,14 @@
 
 #include "ll/api/mod/NativeMod.h"
 
-namespace crossversion {
+namespace cvlamina {
 
-class CrossVersionMod {
+class CVLaminaMod {
 
 public:
-    static CrossVersionMod& getInstance();
+    static CVLaminaMod& getInstance();
 
-    CrossVersionMod() : mSelf(*ll::mod::NativeMod::current()) {}
+    CVLaminaMod() : mSelf(*ll::mod::NativeMod::current()) {}
 
     [[nodiscard]] ll::mod::NativeMod& getSelf() const { return mSelf; }
 
@@ -23,4 +23,4 @@ private:
     ll::mod::NativeMod& mSelf;
 };
 
-} // namespace crossversion
+} // namespace cvlamina

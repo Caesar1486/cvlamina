@@ -1,8 +1,8 @@
 #pragma once
 
-namespace crossversion {
+namespace cvlamina {
 
 void installHooks();
 void uninstallHooks();
 
-} // namespace crossversion
+} // namespace cvlamina

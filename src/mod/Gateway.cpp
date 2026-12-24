@@ -17,7 +17,7 @@
 #    include <cstdlib>
 #endif
 
-namespace crossversion {
+namespace cvlamina {
 
 #ifdef _WIN32
 
@@ -238,4 +238,4 @@ void stopGateway() {}
 
 #endif
 
-} // namespace crossversion
+} // namespace cvlamina

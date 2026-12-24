@@ -4,7 +4,7 @@
 #include <cctype>
 #include <string>
 
-namespace crossversion::core {
+namespace cvlamina::core {
 namespace {
 
 #include "core/BlockIds116.inc"
@@ -89,4 +89,4 @@ bool isKnownState116(std::uint32_t state) {
     return false;
 }
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

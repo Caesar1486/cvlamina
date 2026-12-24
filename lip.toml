@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/Caesar1486/cvlamina"
-version = "0.2.0"
+version = "0.2.1"
 
 [info]
 name = "CVLamina"
@@ -16,7 +16,7 @@ platform = "win-x64"
 
 [[variants."".assets]]
 type = "zip"
-urls = ["https://{{id}}/releases/download/v{{version}}/CrossVersion-server-windows-x64.zip"]
-place = [{ src = "CrossVersion/", dest = "mods/CrossVersion/" }]
+urls = ["https://{{id}}/releases/download/v{{version}}/CVLamina-server-windows-x64.zip"]
+place = [{ src = "CVLamina/", dest = "mods/CVLamina/" }]
 
-preserve_files = ["mods/CrossVersion/config/config.json"]
+preserve_files = ["mods/CVLamina/config/config.json"]

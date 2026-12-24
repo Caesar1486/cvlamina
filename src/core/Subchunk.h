@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-namespace crossversion::core {
+namespace cvlamina::core {
 
 // ridToState: 1.26 运行时方块 id -> 1.16 state id（查不到时返回 kState116Fallback）
 // resolver: 查不到时按调色板项在区块里的首个出现位置回调（section/y 为子区块内的相对坐标），
@@ -29,4 +29,4 @@ using BlockResolver = std::function<bool(std::uint32_t rid,
 [[nodiscard]] bool validV8States116(std::span<const std::uint8_t> data,
                                     std::function<bool(std::uint32_t)> const& isKnown);
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

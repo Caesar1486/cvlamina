@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace crossversion::core {
+namespace cvlamina::core {
 
 struct StartGameHeader {
     std::int64_t        eid      = 0;
@@ -36,4 +36,4 @@ struct StartGameInfo {
 [[nodiscard]] std::vector<std::uint8_t> buildStartGame419(StartGameHeader const& header,
                                                           StartGameInfo const&  info);
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

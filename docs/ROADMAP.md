@@ -2,7 +2,7 @@
 
 ## 0.1.0 — 骨架（已废弃）
 
-- xmake 工程、GitHub Actions `windows-latest` 编译（clang-cl + LLVM 22），产出 `CrossVersion.dll` 和 `manifest.json`
+- xmake 工程、GitHub Actions `windows-latest` 编译（clang-cl + LLVM 22），产出 `CVLamina.dll` 和 `manifest.json`
 - mod 入口：载入时写默认 `config/config.json`，启用时检查服务器世界是否就绪
 - `src/core/Protocol.{h,cpp}`：VarInt / VarLong / zigzag / 字符串的读写原语
 

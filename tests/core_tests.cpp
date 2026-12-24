@@ -9,7 +9,7 @@
 #include "core/StartGame.h"
 #include "core/Translate.h"
 
-using namespace crossversion::core;
+using namespace cvlamina::core;
 
 namespace {
 

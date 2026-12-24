@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace crossversion {
+namespace cvlamina {
 
 void resetRuntimeBlocks();
 
@@ -26,4 +26,4 @@ bool resolveChunkBlock(std::uint32_t rid,
                        std::uint32_t lz,
                        std::uint32_t& stateOut);
 
-} // namespace crossversion
+} // namespace cvlamina

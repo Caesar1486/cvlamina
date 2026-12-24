@@ -3,7 +3,7 @@
 #include "core/BlockMap.h"
 #include "core/Protocol.h"
 
-namespace crossversion::core {
+namespace cvlamina::core {
 namespace {
 
 void appendI32Le(std::vector<std::uint8_t>& out, std::uint32_t v) {
@@ -147,4 +147,4 @@ bool validV8States116(std::span<const std::uint8_t> data, std::function<bool(std
     return true;
 }
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

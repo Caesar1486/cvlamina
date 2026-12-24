@@ -13,7 +13,7 @@
 
 #include "core/StartGame.h"
 
-namespace crossversion::core {
+namespace cvlamina::core {
 
 inline constexpr int kSrcVer = 2225; // BDS 1.26.60
 inline constexpr int kDstVer = 419;  // 1.16.201
@@ -46,4 +46,4 @@ struct TranslateCtx {
 [[nodiscard]] int         serverPacketId(std::string_view name);
 [[nodiscard]] const char* packetNameById(int id);
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

@@ -1,4 +1,4 @@
-#include "mod/CrossVersionMod.h"
+#include "mod/CVLaminaMod.h"
 
 #include <filesystem>
 #include <fstream>
@@ -9,7 +9,7 @@
 #include "mod/Hooks.h"
 #include "mod/ModState.h"
 
-namespace crossversion {
+namespace cvlamina {
 
 namespace {
 
@@ -52,24 +52,24 @@ void loadConfig(std::filesystem::path const& path) {
     if (!in) return;
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     ModConfig cfg;
-    ModConfig cur = crossversion::config();
+    ModConfig cur = cvlamina::config();
     cfg.minProtocol = findInt(text, "min_protocol", cur.minProtocol);
     cfg.maxProtocol = findInt(text, "max_protocol", cur.maxProtocol);
     cfg.gatewayPort = findInt(text, "gateway_listen_port", cur.gatewayPort);
     cfg.upstreamPort = findInt(text, "upstream_port", cur.upstreamPort);
     cfg.enabled = findBool(text, "enabled", cur.enabled);
     cfg.gatewayAutoLaunch = findBool(text, "gateway_auto_launch", cur.gatewayAutoLaunch);
-    crossversion::setConfig(cfg);
+    cvlamina::setConfig(cfg);
 }
 
 } // namespace
 
-CrossVersionMod& CrossVersionMod::getInstance() {
-    static CrossVersionMod instance;
+CVLaminaMod& CVLaminaMod::getInstance() {
+    static CVLaminaMod instance;
     return instance;
 }
 
-bool CrossVersionMod::load() {
+bool CVLaminaMod::load() {
     auto& logger = getSelf().getLogger();
 
     // 首次运行时写一份空配置占位；后续配置项在实现里陆续加。
@@ -90,40 +90,40 @@ bool CrossVersionMod::load() {
     }
     loadConfig(configPath);
 
-    logger.info(std::string{"CrossVersion 已载入，目标 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
+    logger.info(std::string{"CVLamina 已载入，目标 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
     return true;
 }
 
-bool CrossVersionMod::enable() {
+bool CVLaminaMod::enable() {
     auto& logger = getSelf().getLogger();
     if (!environmentReady()) {
         logger.error(std::string{"未检测到服务器世界，拒绝启用。需要 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
         return false;
     }
-    auto const& cfg = crossversion::config();
+    auto const& cfg = cvlamina::config();
     if (!cfg.enabled) {
-        logger.info("配置里 enabled=false，CrossVersion 不挂钩子");
+        logger.info("配置里 enabled=false，CVLamina 不挂钩子");
         return true;
     }
     installHooks();
-    logger.info("CrossVersion 已启用：协议区间 " + std::to_string(cfg.minProtocol) + " - " +
+    logger.info("CVLamina 已启用：协议区间 " + std::to_string(cfg.minProtocol) + " - " +
                 std::to_string(cfg.maxProtocol) + "，钩子已挂上");
 
     auto gatewayDir = getSelf().getModDir() / "gateway";
     auto log = [](std::string const& msg) {
-        CrossVersionMod::getInstance().getSelf().getLogger().info("[gateway] " + msg);
+        CVLaminaMod::getInstance().getSelf().getLogger().info("[gateway] " + msg);
     };
     startGateway(gatewayDir, log);
     return true;
 }
 
-bool CrossVersionMod::disable() {
+bool CVLaminaMod::disable() {
     stopGateway();
     uninstallHooks();
-    getSelf().getLogger().info("CrossVersion 已停用");
+    getSelf().getLogger().info("CVLamina 已停用");
     return true;
 }
 
-} // namespace crossversion
+} // namespace cvlamina
 
-LL_REGISTER_MOD(crossversion::CrossVersionMod, crossversion::CrossVersionMod::getInstance());
+LL_REGISTER_MOD(cvlamina::CVLaminaMod, cvlamina::CVLaminaMod::getInstance());

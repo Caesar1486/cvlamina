@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.1] - 2026-12-25
+
+内部标识统一成 CVLamina：命名空间、dll 名、mod 目录、发布包名、日志里的名字全部换掉，和仓库名、资源页对齐。
+
+### Changed
+
+- C++ 命名空间 `crossversion` → `cvlamina`（`cvlamina::core`）。
+- 入口类和文件 `CrossVersionMod.{h,cpp}` → `CVLaminaMod.{h,cpp}`。
+- xmake target `CrossVersion` → `CVLamina`，产物 `CVLamina.dll`。
+- 安装目录 `mods/CrossVersion/` → `mods/CVLamina/`，配置 `mods/CVLamina/config/config.json`。
+- 发布包 `CrossVersion-server-windows-x64.zip` → `CVLamina-server-windows-x64.zip`，`lip.toml` 同步。
+- 日志里的 `CrossVersion` → `CVLamina`。
+- 网关仓库 `crossversion-raknet-gateway` 名字没动，两版共用。
+
 ## [0.2.0] - 2026-12-24
 
 第一个完整版本：1.16.201 客户端经网关接入 1.26.60 BDS。
@@ -18,7 +32,7 @@
   - 内置网关 `Gateway`：启用时下载 crossversion-raknet-gateway v1.1.1、`npm install`、拉起 `node proxy.js`。
   - 配置：`enabled`、`min_protocol`、`max_protocol`、`gateway_auto_launch`、`gateway_listen_port`、`upstream_port`。
 - 核心单测 `tests/core_tests.cpp` 108 项。
-- GitHub Actions：`windows-latest` 上 xmake + clang-cl + LLVM 22 编译，打 `v*` tag 自动打包 `CrossVersion-server-windows-x64.zip` 并发 Release。
+- GitHub Actions：`windows-latest` 上 xmake + clang-cl + LLVM 22 编译，打 `v*` tag 自动打包 `CVLamina-server-windows-x64.zip` 并发 Release。
 
 ### Known
 

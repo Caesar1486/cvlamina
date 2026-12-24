@@ -48,11 +48,11 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 
 ## 安装
 
-从 [Releases](https://github.com/Caesar1486/cvlamina/releases) 下载 `CrossVersion-server-windows-x64.zip`，解压到 `mods/`：
+从 [Releases](https://github.com/Caesar1486/cvlamina/releases) 下载 `CVLamina-server-windows-x64.zip`，解压到 `mods/`：
 
 ```
-mods/CrossVersion/CrossVersion.dll
-mods/CrossVersion/manifest.json
+mods/CVLamina/CVLamina.dll
+mods/CVLamina/manifest.json
 ```
 
 或者用 lip（`lip.toml` 已写好）：
@@ -61,11 +61,11 @@ mods/CrossVersion/manifest.json
 lip install github.com/Caesar1486/cvlamina
 ```
 
-**网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CrossVersion/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
+**网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CVLamina/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
 
 ## 配置
 
-首次加载会在 `mods/CrossVersion/config/config.json` 写一份默认配置：
+首次加载会在 `mods/CVLamina/config/config.json` 写一份默认配置：
 
 ```json
 {
@@ -91,7 +91,7 @@ lip install github.com/Caesar1486/cvlamina
 
 ## 运行期文件
 
-都在 `mods/CrossVersion/gateway/` 下：
+都在 `mods/CVLamina/gateway/` 下：
 
 - `proxy.js`、`package.json`、`node_modules/`：下载的网关与依赖。
 - `config.json`：由 MOD 写入，上游端口、监听端口跟 MOD 配置一致。
@@ -133,7 +133,7 @@ xmake f -y -p windows -a x64 -m release --toolchain=clang-cl
 xmake -y
 ```
 
-产物在 `bin/`。不需要本地 Windows：推送后 GitHub Actions 的 `windows-latest` 会编译并上传 artifact，打 `v*` tag 时会自动打包 `CrossVersion-server-windows-x64.zip` 并创建 Release。
+产物在 `bin/`。不需要本地 Windows：推送后 GitHub Actions 的 `windows-latest` 会编译并上传 artifact，打 `v*` tag 时会自动打包 `CVLamina-server-windows-x64.zip` 并创建 Release。
 
 ## 回归测试
 
@@ -148,7 +148,7 @@ g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_
 
 | 项目 | 结果 |
 | --- | --- |
-| CI（windows-latest，xmake + clang-cl + LLVM 22） | 通过，产出 `CrossVersion.dll` + `manifest.json` |
+| CI（windows-latest，xmake + clang-cl + LLVM 22） | 通过，产出 `CVLamina.dll` + `manifest.json` |
 | 核心单测（Linux，g++） | 108 项全过 |
 | 1.16.201 经网关 + 本 MOD（真机或模拟客户端） | 未做 |
 
@@ -156,12 +156,12 @@ g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_
 
 ```
 cvlamina/
-  xmake.lua                  xmake 工程（target CrossVersion）
+  xmake.lua                  xmake 工程（target CVLamina）
   manifest.json              mod manifest
   lip.toml                   lip 包描述
   src/
     mod/
-      CrossVersionMod.h/.cpp mod 入口：配置、启用 / 停用
+      CVLaminaMod.h/.cpp mod 入口：配置、启用 / 停用
       Hooks.h/.cpp           登录协议号识别、NetworkSystem::send 下行翻译
       ModState.h/.cpp        配置 + 会话表（key = ip:port）
       BlockSampler.h/.cpp    运行时方块采样：rid → 名字 → state116 / legacy id

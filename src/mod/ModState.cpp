@@ -3,7 +3,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace crossversion {
+namespace cvlamina {
 
 namespace {
 
@@ -42,4 +42,4 @@ void forgetSession(std::string const& key) {
     gSessions.erase(key);
 }
 
-} // namespace crossversion
+} // namespace cvlamina

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace crossversion::core {
+namespace cvlamina::core {
 
 struct NameId {
     char const*   name;
@@ -22,4 +22,4 @@ inline constexpr std::uint32_t kUnknownLegacy   = 0xFFFFFFFFu;
 [[nodiscard]] std::uint32_t legacyIdForName(std::string_view name);
 [[nodiscard]] bool          isKnownState116(std::uint32_t state);
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

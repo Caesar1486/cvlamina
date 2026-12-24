@@ -2,7 +2,7 @@
 
 #include "core/Protocol.h"
 
-namespace crossversion::core {
+namespace cvlamina::core {
 
 bool parseStartGameHeader(std::span<const std::uint8_t> payload, StartGameHeader& out) {
     Reader r(payload);
@@ -96,4 +96,4 @@ std::vector<std::uint8_t> buildStartGame419(StartGameHeader const& header, Start
     return w.take();
 }
 
-} // namespace crossversion::core
+} // namespace cvlamina::core

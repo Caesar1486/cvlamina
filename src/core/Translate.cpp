@@ -4,7 +4,7 @@
 #include "core/Protocol.h"
 #include "core/Subchunk.h"
 
-namespace crossversion::core {
+namespace cvlamina::core {
 namespace {
 
 using Bytes = std::vector<std::uint8_t>;
@@ -995,4 +995,4 @@ std::optional<Bytes> translatePacket(std::string_view              name,
     return w.take();
 }
 
-} // namespace crossversion::core
+} // namespace cvlamina::core
