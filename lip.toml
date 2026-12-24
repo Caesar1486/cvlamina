@@ -1,9 +1,9 @@
 format = 4
-id = "github.com/Caesar1486/levilamina-crossversion"
+id = "github.com/Caesar1486/levicross"
 version = "0.2.0"
 
 [info]
-name = "CrossVersion"
+name = "LeviCross"
 description = "让旧版 Bedrock 客户端接入 1.26 LeviLamina 服务端 / Legacy Bedrock client protocol support for LeviLamina"
 tags = ["platform:levilamina", "type:mod", "crossversion"]
 
