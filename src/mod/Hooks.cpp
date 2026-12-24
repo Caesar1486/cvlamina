@@ -1,7 +1,7 @@
 // LeviLamina 侧钩子：
 //   1. RequestNetworkSettings / Login 里把 1.16 客户端的协议号记成会话，并把包里的
 //      mClientNetworkVersion 改回 BDS 自己的协议号，让 1.26 服务端按原流程放行。
-//   2. LoopbackPacketSender::sendToClient 上把发往这些会话的包翻译成 1.16 布局。
+//   2. NetworkSystem::send 上把发往这些会话的包翻译成 1.16 布局（单发、群发、广播都走这里）。
 
 #include "mod/Hooks.h"
 
@@ -18,8 +18,8 @@
 #include "ll/api/service/Bedrock.h"
 #include "mc/deps/core/utility/BinaryStream.h"
 #include "mc/network/ConnectionRequest.h"
-#include "mc/network/LoopbackPacketSender.h"
 #include "mc/network/NetworkIdentifier.h"
+#include "mc/network/NetworkSystem.h"
 #include "mc/network/Packet.h"
 #include "mc/network/ServerNetworkHandler.h"
 #include "mc/network/packet/LoginPacket.h"
@@ -162,12 +162,14 @@ LL_TYPE_INSTANCE_HOOK(
 }
 
 // ---------- 出站：发往跨版本会话的包翻译后回写 ----------
+// NetworkSystem::send 是 BDS 发单包的唯一出口：sendToClient、sendToClients、
+// sendBroadcast（含 except 版本）最后都落到这里，按收件人逐包过一遍即可全覆盖。
 
 LL_TYPE_INSTANCE_HOOK(
-    CvSendToClientHook,
+    CvNetworkSendHook,
     ll::memory::HookPriority::Low,
-    LoopbackPacketSender,
-    &LoopbackPacketSender::$sendToClient,
+    NetworkSystem,
+    &NetworkSystem::send,
     void,
     NetworkIdentifier const& id,
     Packet const&            packet,
@@ -186,11 +188,11 @@ LL_TYPE_INSTANCE_HOOK(
 void installHooks() {
     CvRequestNetworkSettingsHook::hook();
     CvLoginHook::hook();
-    CvSendToClientHook::hook();
+    CvNetworkSendHook::hook();
 }
 
 void uninstallHooks() {
-    CvSendToClientHook::unhook();
+    CvNetworkSendHook::unhook();
     CvLoginHook::unhook();
     CvRequestNetworkSettingsHook::unhook();
 }
