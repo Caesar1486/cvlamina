@@ -15,6 +15,7 @@
 #include "core/Translate.h"
 #include "ll/api/memory/Hook.h"
 #include "mc/deps/core/utility/BinaryStream.h"
+#include "mc/network/ConnectionRequest.h"
 #include "mc/network/LoopbackPacketSender.h"
 #include "mc/network/NetworkIdentifier.h"
 #include "mc/network/Packet.h"
