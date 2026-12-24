@@ -1,8 +1,8 @@
 # LeviLamina CrossVersion
 
-LeviLamina 原生 C++ MOD，给 BDS 1.26.60（协议 2225）加上 1.16.201（协议 422）客户端支持。1.16 客户端连 19140，1.26 客户端照旧直连 19132。
+LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
 
-和 [endstone-crossversion](https://github.com/Caesar1486/endstone-crossversion) 是同一套东西的 LeviLamina 版：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 重写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
+和 [endstone-crossversion](https://github.com/Caesar1486/endstone-crossversion) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
 
 ## English
 
@@ -113,7 +113,7 @@ lip install github.com/Caesar1486/levilamina-crossversion
 
 `PlayStatus`、`Disconnect`、`Text`、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
 
-几个要点：
+
 
 - `StartGame`：读 1.26 的头部，合成 419 结构（LevelSettings、spawn + 64、gamemode 5 → 0 兜底、current_tick 取 `Level::getCurrentTick().tickID`、空 block properties / item definitions）。
 - `AddItemEntity`：1.26 的 ItemV4 换成 1.16 的旧物品结构，网络 id 用 `LegacyIds.inc`（547 条 名字 → 1.16 数字 ID）换算，运行时 id 先经 `BlockSampler` 拿名字再查表。
@@ -122,9 +122,9 @@ lip install github.com/Caesar1486/levilamina-crossversion
 ## 已知限制
 
 - 旧客户端必须经网关 19140：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
-- 上行包（1.16 → 1.26）MOD 自身不翻译，只做登录协议号识别，其余由网关处理。
-- 实体、物品栏、命令表这些包还没补；旧客户端遇到没 schema 的下行包会原样放行或丢弃。
-- 真机 1.16.201 的验收（挖方块、捡掉落物、走动）还没做。实测记录只有 CI 编译和核心单测。
+- 1.16 → 1.26 的上行包由网关处理。
+- 实体、物品栏、命令表这些还没补；没有 schema 的下行包客户端收到会忽略。
+- 1.16.201 真机还没跑过。
 
 ## 从源码构建
 
