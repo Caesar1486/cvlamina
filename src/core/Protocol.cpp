@@ -1,5 +1,7 @@
 #include "core/Protocol.h"
 
+#include <cstring>
+
 namespace crossversion::core {
 
 bool Reader::readByte(std::uint8_t& out) {
@@ -67,6 +69,49 @@ bool Reader::readString(std::string& out) {
     return true;
 }
 
+namespace {
+template <typename T>
+bool readPod(Reader& reader, T& out) {
+    std::vector<std::uint8_t> raw;
+    if (!reader.readBytes(sizeof(T), raw)) return false;
+    std::memcpy(&out, raw.data(), sizeof(T));
+    return true;
+}
+} // namespace
+
+bool Reader::readBool(bool& out) {
+    std::uint8_t b = 0;
+    if (!readByte(b)) return false;
+    out = b != 0;
+    return true;
+}
+
+bool Reader::readI16(std::int16_t& out) { return readPod(*this, out); }
+bool Reader::readU16(std::uint16_t& out) { return readPod(*this, out); }
+bool Reader::readI32(std::int32_t& out) { return readPod(*this, out); }
+bool Reader::readI64(std::int64_t& out) { return readPod(*this, out); }
+bool Reader::readFloat(float& out) { return readPod(*this, out); }
+
+bool Reader::readVec2(std::array<float, 2>& out) {
+    return readFloat(out[0]) && readFloat(out[1]);
+}
+
+bool Reader::readVec3(std::array<float, 3>& out) {
+    return readFloat(out[0]) && readFloat(out[1]) && readFloat(out[2]);
+}
+
+bool Reader::readBlockPos(int protocolVersion, std::array<std::int32_t, 3>& out) {
+    if (!readVarInt(out[0])) return false;
+    if (protocolVersion >= 527) {
+        if (!readVarInt(out[1])) return false;
+    } else {
+        std::uint32_t y = 0;
+        if (!readUnsignedVarInt(y)) return false;
+        out[1] = static_cast<std::int32_t>(y);
+    }
+    return readVarInt(out[2]);
+}
+
 void Writer::writeByte(std::uint8_t value) { mData.push_back(value); }
 
 void Writer::writeBytes(std::span<const std::uint8_t> data) {
@@ -96,6 +141,43 @@ void Writer::writeVarLong(std::int64_t value) { writeUnsignedVarLong(zigzagEncod
 void Writer::writeString(std::string_view value) {
     writeUnsignedVarInt(static_cast<std::uint32_t>(value.size()));
     mData.insert(mData.end(), value.begin(), value.end());
+}
+
+namespace {
+template <typename T>
+void writePod(Writer& writer, T const& value) {
+    std::uint8_t raw[sizeof(T)];
+    std::memcpy(raw, &value, sizeof(T));
+    writer.writeBytes(std::span<const std::uint8_t>(raw, sizeof(T)));
+}
+} // namespace
+
+void Writer::writeBool(bool value) { writeByte(value ? 1 : 0); }
+void Writer::writeI16(std::int16_t value) { writePod(*this, value); }
+void Writer::writeU16(std::uint16_t value) { writePod(*this, value); }
+void Writer::writeI32(std::int32_t value) { writePod(*this, value); }
+void Writer::writeI64(std::int64_t value) { writePod(*this, value); }
+void Writer::writeFloat(float value) { writePod(*this, value); }
+
+void Writer::writeVec2(std::array<float, 2> const& value) {
+    writeFloat(value[0]);
+    writeFloat(value[1]);
+}
+
+void Writer::writeVec3(std::array<float, 3> const& value) {
+    writeFloat(value[0]);
+    writeFloat(value[1]);
+    writeFloat(value[2]);
+}
+
+void Writer::writeBlockPos(int protocolVersion, std::array<std::int32_t, 3> const& value) {
+    writeVarInt(value[0]);
+    if (protocolVersion >= 527) {
+        writeVarInt(value[1]);
+    } else {
+        writeUnsignedVarInt(static_cast<std::uint32_t>(value[1]));
+    }
+    writeVarInt(value[2]);
 }
 
 } // namespace crossversion::core

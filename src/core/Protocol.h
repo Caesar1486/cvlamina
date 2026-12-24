@@ -3,6 +3,7 @@
 // 协议读写原语：Bedrock 的 VarInt / VarLong / 字符串 / 原始字节。
 // 不依赖 LeviLamina，可以在 Linux 上单独编译跑测试。
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -19,11 +20,25 @@ public:
 
     bool readByte(std::uint8_t& out);
     bool readBytes(std::size_t count, std::vector<std::uint8_t>& out);
+
+    bool readBool(bool& out);
+    bool readI16(std::int16_t& out);
+    bool readU16(std::uint16_t& out);
+    bool readI32(std::int32_t& out);
+    bool readI64(std::int64_t& out);
+    bool readFloat(float& out);
+
     bool readUnsignedVarInt(std::uint32_t& out);
     bool readVarInt(std::int32_t& out);
     bool readUnsignedVarLong(std::uint64_t& out);
     bool readVarLong(std::int64_t& out);
     bool readString(std::string& out);
+
+    bool readVec2(std::array<float, 2>& out);
+    bool readVec3(std::array<float, 3>& out);
+
+    // 1.16（< 527）的 blockpos y 是 unsigned varint；1.19+ 改成 zigzag varint。
+    bool readBlockPos(int protocolVersion, std::array<std::int32_t, 3>& out);
 
 private:
     std::span<const std::uint8_t> mData;
@@ -34,11 +49,23 @@ class Writer {
 public:
     void writeByte(std::uint8_t value);
     void writeBytes(std::span<const std::uint8_t> data);
+
+    void writeBool(bool value);
+    void writeI16(std::int16_t value);
+    void writeU16(std::uint16_t value);
+    void writeI32(std::int32_t value);
+    void writeI64(std::int64_t value);
+    void writeFloat(float value);
+
     void writeUnsignedVarInt(std::uint32_t value);
     void writeVarInt(std::int32_t value);
     void writeUnsignedVarLong(std::uint64_t value);
     void writeVarLong(std::int64_t value);
     void writeString(std::string_view value);
+
+    void writeVec2(std::array<float, 2> const& value);
+    void writeVec3(std::array<float, 3> const& value);
+    void writeBlockPos(int protocolVersion, std::array<std::int32_t, 3> const& value);
 
     [[nodiscard]] const std::vector<std::uint8_t>& bytes() const { return mData; }
     [[nodiscard]] std::vector<std::uint8_t>        take() { return std::move(mData); }
