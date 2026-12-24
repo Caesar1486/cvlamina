@@ -5,6 +5,8 @@
 
 #include "ll/api/mod/RegisterHelper.h"
 #include "ll/api/service/Bedrock.h"
+#include "mod/Hooks.h"
+#include "mod/ModState.h"
 
 namespace crossversion {
 
@@ -15,6 +17,40 @@ constexpr char const* kTargetLlmLine = "26.60.x";
 constexpr char const* kTargetBds     = "1.26.60";
 
 bool environmentReady() { return static_cast<bool>(ll::service::getLevel()); }
+
+int findInt(std::string const& text, std::string_view key, int fallback) {
+    auto pos = text.find(std::string{"\""} + std::string(key} + "\"");
+    if (pos == std::string::npos) return fallback;
+    pos = text.find(':', pos);
+    if (pos == std::string::npos) return fallback;
+    ++pos;
+    while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t')) ++pos;
+    bool neg = pos < text.size() && text[pos] == '-';
+    if (neg) ++pos;
+    int value = 0;
+    while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') {
+        value = value * 10 + (text[pos] - '0');
+        ++pos;
+    }
+    return neg ? -value : value;
+}
+
+void loadConfig(std::filesystem::path const& path) {
+    std::ifstream in(path);
+    if (!in) return;
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    ModConfig cfg;
+    ModConfig cur = crossversion::config();
+    cfg.minProtocol = findInt(text, "min_protocol", cur.minProtocol);
+    cfg.maxProtocol = findInt(text, "max_protocol", cur.maxProtocol);
+    auto en = text.find("\"enabled\"");
+    if (en != std::string::npos) {
+        auto t = text.find("true", en);
+        auto f = text.find("false", en);
+        cfg.enabled = t != std::string::npos && (f == std::string::npos || t < f);
+    }
+    crossversion::setConfig(cfg);
+}
 
 } // namespace
 
@@ -35,10 +71,11 @@ bool CrossVersionMod::load() {
         std::ofstream out(configPath);
         out << "{\n"
             << "  \"enabled\": true,\n"
-            << "  \"min_protocol\": 291,\n"
-            << "  \"max_protocol\": 2259\n"
+            << "  \"min_protocol\": 419,\n"
+            << "  \"max_protocol\": 431\n"
             << "}\n";
     }
+    loadConfig(configPath);
 
     logger.info(std::string{"CrossVersion 已载入，目标 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
     return true;
@@ -50,11 +87,19 @@ bool CrossVersionMod::enable() {
         logger.error(std::string{"未检测到服务器世界，拒绝启用。需要 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
         return false;
     }
-    logger.info("CrossVersion 已启用（0.1.0 骨架：协议翻译层尚未接入）");
+    auto const& cfg = crossversion::config();
+    if (!cfg.enabled) {
+        logger.info("配置里 enabled=false，CrossVersion 不挂钩子");
+        return true;
+    }
+    installHooks();
+    logger.info("CrossVersion 已启用：协议区间 " + std::to_string(cfg.minProtocol) + " - " +
+                std::to_string(cfg.maxProtocol) + "，钩子已挂上");
     return true;
 }
 
 bool CrossVersionMod::disable() {
+    uninstallHooks();
     getSelf().getLogger().info("CrossVersion 已停用");
     return true;
 }

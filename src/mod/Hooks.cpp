@@ -1,0 +1,174 @@
+// LeviLamina 侧钩子：
+//   1. RequestNetworkSettings / Login 里把 1.16 客户端的协议号记成会话，并把包里的
+//      mClientNetworkVersion 改回 BDS 自己的协议号，让 1.26 服务端按原流程放行。
+//   2. LoopbackPacketSender::sendToClient 上把发往这些会话的包翻译成 1.16 布局。
+
+#include "mod/Hooks.h"
+
+#include <cmath>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/StartGame.h"
+#include "core/Translate.h"
+#include "ll/api/memory/Hook.h"
+#include "mc/deps/core/utility/BinaryStream.h"
+#include "mc/network/LoopbackPacketSender.h"
+#include "mc/network/NetworkIdentifier.h"
+#include "mc/network/Packet.h"
+#include "mc/network/ServerNetworkHandler.h"
+#include "mc/network/packet/LoginPacket.h"
+#include "mc/network/packet/RequestNetworkSettingsPacket.h"
+#include "mod/ModState.h"
+
+namespace crossversion {
+namespace {
+
+using core::kDstVer;
+using core::kSrcVer;
+
+// 用一个装着翻译后字节的包顶替原包发给 1.16 客户端。
+class RawPacket final : public ::Packet {
+public:
+    RawPacket(::MinecraftPacketIds id, std::string_view name, std::vector<std::uint8_t> data)
+    : mId(id),
+      mName(name),
+      mData(std::move(data)) {}
+
+    [[nodiscard]] ::MinecraftPacketIds getId() const override { return mId; }
+    [[nodiscard]] ::std::string_view   getName() const override { return mName; }
+
+    void write(::BinaryStream& stream) const override {
+        if (!mData.empty()) {
+            stream.write(reinterpret_cast<char const*>(mData.data()), static_cast<uint64>(mData.size()));
+        }
+    }
+
+    ::Bedrock::Result<void> _read(::ReadOnlyBinaryStream&) override { return {}; }
+
+private:
+    ::MinecraftPacketIds      mId;
+    std::string_view          mName;
+    std::vector<std::uint8_t> mData;
+};
+
+bool translateForSession(std::string const& key, ::Packet const& packet, std::vector<std::uint8_t>& out) {
+    if (sessionProtocol(key) == 0) return false;
+
+    ::BinaryStream stream;
+    packet.write(stream);
+    auto const& raw = stream.mBuffer;
+
+    core::TranslateCtx ctx;
+    ctx.startGame.version   = "1.16.201";
+    ctx.startGame.levelId   = "Bedrock level";
+    ctx.startGame.levelName = "Bedrock level";
+
+    std::string_view name = packet.getName();
+    if (name == "StartGamePacket") {
+        // 没有服务端 spawn 接口时，用 StartGame 头里的玩家位置向下取整当出生点。
+        core::StartGameHeader header;
+        if (core::parseStartGameHeader(
+                std::span<const std::uint8_t>(reinterpret_cast<std::uint8_t const*>(raw.data()), raw.size()),
+                header
+            )) {
+            ctx.startGame.spawn = {
+                static_cast<std::int32_t>(std::floor(header.pos[0])),
+                static_cast<std::int32_t>(std::floor(header.pos[1])),
+                static_cast<std::int32_t>(std::floor(header.pos[2])),
+            };
+        }
+        ctx.startGame.tick = 0; // TODO: 接服务端 current tick
+    }
+
+    auto res = core::translatePacket(
+        name,
+        std::span<const std::uint8_t>(reinterpret_cast<std::uint8_t const*>(raw.data()), raw.size()),
+        kSrcVer,
+        kDstVer,
+        ctx
+    );
+    if (!res) return false;
+    out = std::move(*res);
+    return true;
+}
+
+} // namespace
+
+// ---------- 入站：记协议号 + 改写协议号 ----------
+
+LL_TYPE_INSTANCE_HOOK(
+    CvRequestNetworkSettingsHook,
+    ll::memory::HookPriority::Normal,
+    ServerNetworkHandler,
+    &ServerNetworkHandler::$handle,
+    void,
+    NetworkIdentifier const&            source,
+    RequestNetworkSettingsPacket const& packet
+) {
+    int proto = packet.mClientNetworkVersion;
+    if (inRange(proto)) {
+        rememberSession(source.getIPAndPort(), proto);
+        const_cast<RequestNetworkSettingsPacket&>(packet).mClientNetworkVersion = kSrcVer;
+    }
+    origin(source, packet);
+}
+
+LL_TYPE_INSTANCE_HOOK(
+    CvLoginHook,
+    ll::memory::HookPriority::Normal,
+    ServerNetworkHandler,
+    &ServerNetworkHandler::$handle,
+    void,
+    NetworkIdentifier const&        source,
+    std::shared_ptr<LoginPacket>    packet
+) {
+    if (packet) {
+        int proto = packet->mClientNetworkVersion;
+        if (inRange(proto)) {
+            rememberSession(source.getIPAndPort(), proto);
+            packet->mClientNetworkVersion = kSrcVer;
+        } else if (proto == kSrcVer && isSession(source.getIPAndPort())) {
+            // 已经在 RequestNetworkSettings 记过，无需再改
+        }
+    }
+    origin(source, packet);
+}
+
+// ---------- 出站：发往跨版本会话的包翻译后回写 ----------
+
+LL_TYPE_INSTANCE_HOOK(
+    CvSendToClientHook,
+    ll::memory::HookPriority::Low,
+    LoopbackPacketSender,
+    &LoopbackPacketSender::$sendToClient,
+    void,
+    NetworkIdentifier const& id,
+    Packet const&            packet,
+    SubClientId              recipientSubId
+) {
+    std::string key = id.getIPAndPort();
+    std::vector<std::uint8_t> translated;
+    if (translateForSession(key, packet, translated)) {
+        RawPacket raw(packet.getId(), packet.getName(), std::move(translated));
+        origin(id, raw, recipientSubId);
+        return;
+    }
+    origin(id, packet, recipientSubId);
+}
+
+void installHooks() {
+    CvRequestNetworkSettingsHook::hook();
+    CvLoginHook::hook();
+    CvSendToClientHook::hook();
+}
+
+void uninstallHooks() {
+    CvSendToClientHook::unhook();
+    CvLoginHook::unhook();
+    CvRequestNetworkSettingsHook::unhook();
+}
+
+} // namespace crossversion
