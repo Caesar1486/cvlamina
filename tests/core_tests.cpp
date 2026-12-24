@@ -6,6 +6,7 @@
 
 #include "core/Protocol.h"
 #include "core/StartGame.h"
+#include "core/Translate.h"
 
 using namespace crossversion::core;
 
@@ -196,6 +197,222 @@ void testBlockPosVersions() {
     check(newR.eof(), "blockpos 2225 exact");
 }
 
+
+void testTranslateLoginChain() {
+    TranslateCtx ctx;
+    ctx.startGame.spawn = {-24, 70, -68};
+    ctx.startGame.tick  = 1000;
+
+    // ---- TextPacket：1.26 -> 1.16 ----
+    {
+        Writer src;
+        src.writeBool(false);
+        src.writeByte(0);   // category
+        src.writeByte(1);   // T_CHAT
+        src.writeString("Steve");
+        src.writeString("hello");
+        src.writeString("0");
+        src.writeString("Android");
+        src.writeBool(false);
+        auto out = translatePacket("TextPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+        check(out.has_value(), "Text translated");
+        if (out) {
+            Reader r(*out);
+            std::uint8_t t = 0; bool needs = true;
+            std::string a, b, c, d;
+            bool ok = r.readByte(t) && t == 1;
+            ok &= r.readBool(needs) && !needs;
+            ok &= r.readString(a) && a == "Steve";
+            ok &= r.readString(b) && b == "hello";
+            ok &= r.readString(c) && c == "0";
+            ok &= r.readString(d) && d == "Android";
+            check(ok && r.eof(), "Text 1.16 layout");
+        }
+    }
+
+    // ---- DisconnectPacket ----
+    {
+        Writer src;
+        src.writeVarInt(5);
+        src.writeBool(false);
+        src.writeString("bye");
+        src.writeString("");
+        auto out = translatePacket("DisconnectPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+        check(out.has_value(), "Disconnect translated");
+        if (out) {
+            Reader r(*out);
+            bool hide = true; std::string msg;
+            check(r.readBool(hide) && !hide && r.readString(msg) && msg == "bye" && r.eof(),
+                  "Disconnect 1.16 layout");
+        }
+    }
+
+    // ---- MovePlayerPacket（带 tick） ----
+    {
+        Writer src;
+        src.writeUnsignedVarLong(5);
+        src.writeVec3({1.0F, 2.0F, 3.0F});
+        src.writeVec3({10.0F, 20.0F, 30.0F});
+        src.writeByte(0);
+        src.writeBool(true);
+        src.writeUnsignedVarLong(0);
+        src.writeUnsignedVarLong(777);
+        auto out = translatePacket("MovePlayerPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+        check(out.has_value(), "MovePlayer translated");
+        if (out) {
+            Reader r(*out);
+            std::uint64_t rid = 0, riding = 0, tick = 0;
+            std::array<float, 3> pos{}, rot{};
+            std::uint8_t mode = 0; bool og = false;
+            bool ok = r.readUnsignedVarLong(rid) && rid == 5;
+            ok &= r.readVec3(pos) && r.readVec3(rot);
+            ok &= r.readByte(mode) && mode == 0 && r.readBool(og) && og;
+            ok &= r.readUnsignedVarLong(riding) && riding == 0;
+            ok &= r.readUnsignedVarLong(tick) && tick == 777;
+            check(ok && r.eof(), "MovePlayer 419 layout");
+        }
+    }
+
+    // ---- PlayerAction：丢掉 1.26 的 result_pos ----
+    {
+        Writer src;
+        src.writeUnsignedVarLong(5);
+        src.writeVarInt(0); // start_break
+        src.writeBlockPos(kSrcVer, {-24, 71, -68});
+        src.writeBlockPos(kSrcVer, {0, 0, 0}); // result_pos
+        src.writeVarInt(2); // face
+        auto out = translatePacket("PlayerActionPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+        check(out.has_value(), "PlayerAction translated");
+        if (out) {
+            Reader r(*out);
+            std::uint64_t rid = 0; std::int32_t act = 0, face = 0;
+            std::array<std::int32_t, 3> pos{};
+            bool ok = r.readUnsignedVarLong(rid) && rid == 5;
+            ok &= r.readVarInt(act) && act == 0;
+            ok &= r.readBlockPos(kDstVer, pos);
+            ok &= r.readVarInt(face) && face == 2;
+            check(ok && pos[0] == -24 && pos[1] == 71 && pos[2] == -68 && r.eof(), "PlayerAction 419 layout");
+        }
+    }
+
+    // ---- UpdateBlock：走过 mapBlockState ----
+    {
+        TranslateCtx c2 = ctx;
+        c2.mapBlockState = [](std::uint32_t) { return 99u; };
+        Writer src;
+        src.writeBlockPos(kSrcVer, {-24, 71, -68});
+        src.writeUnsignedVarInt(12345);
+        src.writeUnsignedVarInt(3);
+        src.writeUnsignedVarInt(0);
+        auto out = translatePacket("UpdateBlockPacket", src.bytes(), kSrcVer, kDstVer, c2);
+        check(out.has_value(), "UpdateBlock translated");
+        if (out) {
+            Reader r(*out);
+            std::array<std::int32_t, 3> pos{};
+            std::uint32_t block = 0, flags = 0, layer = 0;
+            bool ok = r.readBlockPos(kDstVer, pos);
+            ok &= r.readUnsignedVarInt(block) && block == 99;
+            ok &= r.readUnsignedVarInt(flags) && flags == 3;
+            ok &= r.readUnsignedVarInt(layer) && layer == 0;
+            check(ok && pos[0] == -24 && pos[1] == 71 && pos[2] == -68 && r.eof(), "UpdateBlock 419 layout");
+        }
+    }
+
+    // ---- AddItemEntity：ItemV4 -> 旧物品 ----
+    {
+        TranslateCtx c2 = ctx;
+        c2.mapItemId = [](std::uint32_t) { return 2u; };
+        Writer src;
+        src.writeVarLong(100);
+        src.writeUnsignedVarLong(101);
+        src.writeI16(999);     // network_id
+        src.writeU16(1);       // count
+        src.writeVarInt(0);    // meta
+        src.writeBool(false);  // has_stack
+        src.writeUnsignedVarInt(5); // block_runtime
+        src.writeUnsignedVarInt(0); // extra
+        src.writeVec3({1.0F, 2.0F, 3.0F});
+        src.writeVec3({0.0F, 0.0F, 0.0F});
+        src.writeUnsignedVarInt(0); // meta count
+        src.writeBool(false);
+        auto out = translatePacket("AddItemEntityPacket", src.bytes(), kSrcVer, kDstVer, c2);
+        check(out.has_value(), "AddItemEntity translated");
+        if (out) {
+            Reader r(*out);
+            std::int64_t eid = 0; std::uint64_t rid = 0;
+            std::int32_t id = 0, aux = 0;
+            bool ok = r.readVarLong(eid) && eid == 100;
+            ok &= r.readUnsignedVarLong(rid) && rid == 101;
+            ok &= r.readVarInt(id) && id == 2;
+            ok &= r.readVarInt(aux) && aux == 1; // count=1, damage=0
+            std::int16_t nbtLen = 1;
+            ok &= r.readI16(nbtLen) && nbtLen == 0;
+            check(ok && r.eof() == false, "AddItemEntity 419 head");
+        }
+    }
+
+    // ---- SetEntityData：legacy 字节只在 1.26 有 ----
+    {
+        Writer src;
+        src.writeUnsignedVarLong(7);
+        src.writeUnsignedVarInt(1);
+        src.writeUnsignedVarInt(0); // key
+        src.writeUnsignedVarInt(2); // type varint
+        src.writeByte(0);           // legacy
+        src.writeVarInt(5);         // value
+        src.writeUnsignedVarInt(0); // props
+        src.writeUnsignedVarInt(0); // attrs
+        src.writeUnsignedVarLong(50);
+        auto out = translatePacket("SetEntityDataPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+        check(out.has_value(), "SetEntityData translated");
+        if (out) {
+            Reader r(*out);
+            std::uint32_t rid = 0, n = 0, key = 0, type = 0;
+            std::int32_t  val = 0;
+            std::int64_t  tick = 0;
+            bool ok = r.readUnsignedVarInt(rid) && rid == 7;
+            ok &= r.readUnsignedVarInt(n) && n == 1;
+            ok &= r.readUnsignedVarInt(key) && key == 0;
+            ok &= r.readUnsignedVarInt(type) && type == 2;
+            ok &= r.readVarInt(val) && val == 5;
+            ok &= r.readVarLong(tick) && tick == 50;
+            check(ok && r.eof(), "SetEntityData 419 layout");
+        }
+    }
+
+    // ---- PlaySound：blockpos 按 419 重编码 ----
+    {
+        Writer src;
+        src.writeString("random.click");
+        src.writeBlockPos(kSrcVer, {-24, 71, -68});
+        src.writeFloat(1.0F);
+        src.writeFloat(0.8F);
+        auto out = translatePacket("PlaySoundPacket", src.bytes(), kSrcVer, kDstVer, ctx);
+        check(out.has_value(), "PlaySound translated");
+        if (out) {
+            Reader r(*out);
+            std::string s; std::array<std::int32_t, 3> pos{};
+            float v = 0, p = 0;
+            bool ok = r.readString(s) && s == "random.click";
+            ok &= r.readBlockPos(kDstVer, pos);
+            ok &= r.readFloat(v) && r.readFloat(p);
+            check(ok && pos[1] == 71 && r.eof(), "PlaySound 419 layout");
+        }
+    }
+
+    // ---- 资源包与 StartGame ----
+    {
+        auto info = translatePacket("ResourcePacksInfoPacket", {}, kSrcVer, kDstVer, ctx);
+        check(info.has_value() && info->size() == 6, "ResourcePacksInfo 422");
+        auto stack = translatePacket("ResourcePackStackPacket", {}, kSrcVer, kDstVer, ctx);
+        check(stack.has_value() && !stack->empty(), "ResourcePackStack 419");
+    }
+
+    check(serverPacketId("TextPacket") == 9 && serverPacketId("StartGamePacket") == 11,
+          "packet id lookup");
+    check(std::string(packetNameById(19)) == "MovePlayerPacket", "packet name lookup");
+}
+
 } // namespace
 
 int main() {
@@ -205,6 +422,7 @@ int main() {
     testTruncated();
     testStartGame419();
     testBlockPosVersions();
+    testTranslateLoginChain();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }

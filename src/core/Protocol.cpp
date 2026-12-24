@@ -69,6 +69,19 @@ bool Reader::readString(std::string& out) {
     return true;
 }
 
+bool Reader::readSpan(std::size_t count, std::span<const std::uint8_t>& out) {
+    if (count > remaining()) return false;
+    out = mData.subspan(mOffset, count);
+    mOffset += count;
+    return true;
+}
+
+bool Reader::skip(std::size_t count) {
+    if (count > remaining()) return false;
+    mOffset += count;
+    return true;
+}
+
 namespace {
 template <typename T>
 bool readPod(Reader& reader, T& out) {

@@ -20,6 +20,10 @@ public:
 
     bool readByte(std::uint8_t& out);
     bool readBytes(std::size_t count, std::vector<std::uint8_t>& out);
+    bool skip(std::size_t count);
+    bool readSpan(std::size_t count, std::span<const std::uint8_t>& out);
+    [[nodiscard]] std::size_t offset() const { return mOffset; }
+    [[nodiscard]] std::span<const std::uint8_t> range(std::size_t begin, std::size_t end) const { return mData.subspan(begin, end - begin); }
 
     bool readBool(bool& out);
     bool readI16(std::int16_t& out);
