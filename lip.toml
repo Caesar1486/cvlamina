@@ -1,0 +1,22 @@
+format = 4
+id = "github.com/Caesar1486/levilamina-crossversion"
+version = "0.1.0"
+
+[info]
+name = "CrossVersion"
+description = "让旧版 Bedrock 客户端接入 1.26 LeviLamina 服务端 / Legacy Bedrock client protocol support for LeviLamina"
+tags = ["platform:levilamina", "type:mod", "crossversion"]
+
+[[variants.""]]
+side = "server"
+platform = "win-x64"
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina" = "26.60.*"
+
+[[variants."".assets]]
+type = "zip"
+urls = ["https://{{id}}/releases/download/v{{version}}/CrossVersion-server-windows-x64.zip"]
+place = [{ src = "CrossVersion/", dest = "mods/CrossVersion/" }]
+
+preserve_files = ["mods/CrossVersion/config/config.json"]

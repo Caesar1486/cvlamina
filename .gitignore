@@ -1,0 +1,8 @@
+.xmake/
+build/
+bin/
+*.pdb
+*.ilk
+*.log
+.vs/
+.idea/

@@ -1,0 +1,8 @@
+{
+    "name": "${modName}",
+    "entry": "${modFile}",
+    "version": "${modVersion}",
+    "type": "native",
+    "author": "忧渊 (Caesar1486)",
+    "description": "CrossVersion - 让旧版 Bedrock 客户端接入 1.26 LeviLamina 服务端"
+}
