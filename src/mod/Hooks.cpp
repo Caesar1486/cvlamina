@@ -25,6 +25,7 @@
 #include "mc/network/packet/LoginPacket.h"
 #include "mc/network/packet/RequestNetworkSettingsPacket.h"
 #include "mc/world/level/Level.h"
+#include "mc/world/level/Tick.h"
 #include "mod/BlockSampler.h"
 #include "mod/ModState.h"
 
