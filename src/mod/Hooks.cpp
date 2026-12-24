@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/BlockMap.h"
 #include "core/StartGame.h"
 #include "core/Translate.h"
 #include "ll/api/memory/Hook.h"
