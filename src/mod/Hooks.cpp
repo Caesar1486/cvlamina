@@ -24,6 +24,7 @@
 #include "mc/network/ServerNetworkHandler.h"
 #include "mc/network/packet/LoginPacket.h"
 #include "mc/network/packet/RequestNetworkSettingsPacket.h"
+#include "mc/world/level/Level.h"
 #include "mod/BlockSampler.h"
 #include "mod/ModState.h"
 
