@@ -1,13 +1,30 @@
 # Changelog
 
-## [0.1.0] - 2026-12-24
+## [0.2.0] - 2026-12-24
 
-第一个版本，骨架。
+第一个完整版本：1.16.201 客户端经网关接入 1.26.60 BDS。
 
 ### Added
 
-- xmake 工程（`target CrossVersion`，Levibuildscript 的 modpacker），GitHub Actions `windows-latest` 上 clang-cl + LLVM 22 编译。
-- mod 入口 `CrossVersionMod`：载入时写默认 `config/config.json`，启用时检查服务器世界是否就绪。
-- `src/core/Protocol.{h,cpp}`：VarInt、VarLong、zigzag、字符串的读写；`tests/core_tests.cpp` 60 项单测。
-- 打 `v*` tag 时自动打包 `CrossVersion-server-windows-x64.zip` 并发 Release。
-- `lip.toml`、`manifest.json`、`docs/ROADMAP.md`。
+- 协议原语 `src/core/Protocol.{h,cpp}`：byte / i16 / i32 / i64 / f32 / varint / varlong / zigzag / 字符串 / vec2 / vec3 / blockpos（419 的 y 是 uvarint，527+ 是 zigzag）。
+- `StartGame`：读 1.26 StartGame 头部，合成 419 结构（LevelSettings、spawn + 64、gamemode 5 → 0 兜底、current_tick 取 `Level::getCurrentTick().tickID`）。
+- `Translate`：1.26 → 419 约 33 个包，含 EntityData 的 legacy 字节、ItemV4 → 旧物品结构、AddPlayer、LevelChunk、ResourcePacksInfo 422、ResourcePackStack 419。
+- 方块表 `BlockMap` + `BlockIds116.inc`（554 条，带名字别名）、`LegacyIds.inc`（547 条 名字 → 1.16 数字 ID，`tools/gen_legacy_ids.py` 生成）。
+- 子区块 `Subchunk`：v9 / v8 调色板重编码成 1.16 v8，`validV8States116` 校验，`firstPositions` 求调色板项首现位置。
+- MOD 侧：
+  - 登录钩子：`ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login`，识别区间内协议号记会话并改回 2225。
+  - 下行钩子：`NetworkSystem::send`，单发、群发、广播都过这里，按会话翻译后发 `RawPacket`。
+  - `BlockSampler`：运行时方块采样，`BlockSource::getBlock` 拿名字换 state116 / legacy id。
+  - 内置网关 `Gateway`：启用时下载 crossversion-raknet-gateway v1.1.1、`npm install`、拉起 `node proxy.js`。
+  - 配置：`enabled`、`min_protocol`、`max_protocol`、`gateway_auto_launch`、`gateway_listen_port`、`upstream_port`。
+- 核心单测 `tests/core_tests.cpp` 108 项。
+- GitHub Actions：`windows-latest` 上 xmake + clang-cl + LLVM 22 编译，打 `v*` tag 自动打包 `CrossVersion-server-windows-x64.zip` 并发 Release。
+
+### Known
+
+- 真机 1.16.201 验收未做。
+- 上行包（1.16 → 1.26）不翻译，由网关处理。
+
+## [0.1.0] - 2026-12-24
+
+骨架版本，已废弃。
