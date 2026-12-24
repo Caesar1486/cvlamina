@@ -19,7 +19,7 @@ constexpr char const* kTargetBds     = "1.26.60";
 bool environmentReady() { return static_cast<bool>(ll::service::getLevel()); }
 
 int findInt(std::string const& text, std::string_view key, int fallback) {
-    auto pos = text.find(std::string{"\""} + std::string(key} + "\"");
+    auto pos = text.find("\"" + std::string(key) + "\"");
     if (pos == std::string::npos) return fallback;
     pos = text.find(':', pos);
     if (pos == std::string::npos) return fallback;
