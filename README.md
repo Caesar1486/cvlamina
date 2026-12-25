@@ -11,7 +11,7 @@ CVLamina 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上
 1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway.
 
 [![build](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/Caesar1486/cvlamina)](https://img.shields.io/github/v/release/Caesar1486/cvlamina)
+[![Release](https://img.shields.io/github/v/release/Caesar1486/cvlamina)](https://github.com/Caesar1486/cvlamina/releases)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![LeviLamina](https://img.shields.io/badge/LeviLamina-26.60.x-lightgrey.svg)
 ![BDS](https://img.shields.io/badge/BDS-1.26.60-lightgrey.svg)
@@ -44,7 +44,6 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 | BDS | 1.26.60 |
 | 平台 | Windows x64 |
 | 运行期 | Node.js 22+（内置网关用，没装的话旧客户端连不上） |
-| 编译 | xmake、clang-cl、LLVM 22 |
 
 ## 安装
 
@@ -146,11 +145,7 @@ g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_
 
 ## 实测记录
 
-| 项目 | 结果 |
-| --- | --- |
-| CI（windows-latest，xmake + clang-cl + LLVM 22） | 通过，产出 `CVLamina.dll` + `manifest.json` |
-| 核心单测（Linux，g++） | 108 项全过 |
-| 1.16.201 经网关 + 本 MOD（真机或模拟客户端） | 未做 |
+CI、单测和旧客户端实测的结果在 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 项目结构
 
@@ -178,6 +173,7 @@ cvlamina/
   tests/core_tests.cpp       核心单测（108 项）
   tools/                     gen_block_ids.py / gen_legacy_ids.py 及数据源
   docs/ROADMAP.md            各版本要做的内容
+  docs/TESTING.md            测试记录
   .github/workflows/build.yml  Windows 构建 + Release
 ```
 

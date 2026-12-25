@@ -1,8 +1,17 @@
 # Changelog
 
-## [0.2.1] - 2026-12-25
+## [0.2.2] - 2026-12-25
 
-内部标识统一成 CVLamina：命名空间、dll 名、mod 目录、发布包名、日志里的名字全部换掉，和仓库名、资源页对齐。
+### Changed
+
+- 构建用 LeviLamina 26.60.14（xmake-repo 当前最新）。
+- 内置网关改拉 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway) v1.1.2：修掉干净 `npm install` 下上游没按 `upstream_version` 连 19132、被 BDS 断开的问题。
+
+### Fixed
+
+- README 的 Release 徽章链接指到 releases 页；要求表去掉源码编译用的工具链，实测记录移到 `docs/TESTING.md`。
+
+## [0.2.1] - 2026-12-25
 
 ### Changed
 
@@ -12,7 +21,6 @@
 - 安装目录 `mods/CrossVersion/` → `mods/CVLamina/`，配置 `mods/CVLamina/config/config.json`。
 - 发布包 `CrossVersion-server-windows-x64.zip` → `CVLamina-server-windows-x64.zip`，`lip.toml` 同步。
 - 日志里的 `CrossVersion` → `CVLamina`。
-- 网关仓库 `crossversion-raknet-gateway` 名字没动，两版共用。
 
 ## [0.2.0] - 2026-12-24
 

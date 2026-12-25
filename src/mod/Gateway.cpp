@@ -24,8 +24,8 @@ namespace cvlamina {
 namespace {
 
 constexpr char const* kGatewayUrl =
-    "https://github.com/Caesar1486/crossversion-raknet-gateway/releases/download/v1.1.1/"
-    "crossversion-raknet-gateway-1.1.1.zip";
+    "https://github.com/Caesar1486/crossversion-raknet-gateway/releases/download/v1.1.2/"
+    "crossversion-raknet-gateway-1.1.2.zip";
 
 std::atomic<HANDLE> gProcess{nullptr};
 std::atomic<bool>   gStarted{false};
