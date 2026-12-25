@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.3] - 2026-12-25
+
+### Changed
+
+- 内置网关改拉 crossversion-raknet-gateway v1.1.3（auth 日志降频）。
+
 ## [0.2.2] - 2026-12-25
 
 ### Changed
