@@ -13,14 +13,7 @@
 
 ## [0.2.1] - 2026-12-25
 
-### Changed
-
-- C++ 命名空间 `crossversion` → `cvlamina`（`cvlamina::core`）。
-- 入口类和文件 `CrossVersionMod.{h,cpp}` → `CVLaminaMod.{h,cpp}`。
-- xmake target `CrossVersion` → `CVLamina`，产物 `CVLamina.dll`。
-- 安装目录 `mods/CrossVersion/` → `mods/CVLamina/`，配置 `mods/CVLamina/config/config.json`。
-- 发布包 `CrossVersion-server-windows-x64.zip` → `CVLamina-server-windows-x64.zip`，`lip.toml` 同步。
-- 日志里的 `CrossVersion` → `CVLamina`。
+- 安装目录改为 `mods/CVLamina/`，配置 `mods/CVLamina/config/config.json`，发布包 `CVLamina-server-windows-x64.zip`。
 
 ## [0.2.0] - 2026-12-24
 
