@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- 核心翻译层兼容协议 2259（1.26.70/1.26.71）字段：`TextPacket` 参数组末尾的 `queue`、`PlaySoundPacket` 的 loop/bypass/handle/playback/start_delay/attach 完整字段、`AddPlayerPacket` 骑乘方块新增的 24 字节 `BlockType + PackUUID`、`NetworkSettingsPacket` 的 SCTP 字节及 554+ 压缩/节流字段。
+- `xText` 补上类型 9（TEXT_OBJECT_WHISPER）分支，不再静默丢弃。
+- 新增 `tests/core_tests.cpp` 2259 回归：Text queue、PlaySound 全字段、AddPlayer 骑乘、NetworkSettings；当前共 116 项通过。
+
+### Notes
+
+- `kSrcVer` 仍为 2225，构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60；LeviLamina 发布 1.26.70+ 对应版本后可直接切换目标协议。
+
 ## [0.2.3] - 2026-12-25
 
 ### Changed

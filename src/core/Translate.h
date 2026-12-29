@@ -1,7 +1,9 @@
 #pragma once
 
-// 1.26（2225）→ 1.16.201（419/422）包翻译。
+// 1.26（2225/2259）→ 1.16.201（419/422）包翻译。
 // 每个包按字节直译：读 1.26 的字段顺序，写 1.16 的字段顺序。
+// 2259 字段（Text queue / PlaySound Attach / AddPlayer 骑乘 / NetworkSettings SCTP）已兼容；
+// 当前构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60（2225），等上游支持 1.26.70+ 后直接切 kSrcVer。
 // 没有 schema 的包返回 nullopt，由上层决定直通或丢弃。
 
 #include <cstdint>

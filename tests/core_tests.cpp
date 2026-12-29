@@ -388,6 +388,10 @@ void testTranslateLoginChain() {
         src.writeBlockPos(kSrcVer, {-24, 71, -68});
         src.writeFloat(1.0F);
         src.writeFloat(0.8F);
+        src.writeVarInt(0);      // loop_count
+        src.writeBool(false);    // bypass_listener_range_check
+        src.writeBool(false);    // server_sound_handle 缺省
+        src.writeBool(false);    // playback_position 缺省
         auto out = translatePacket("PlaySoundPacket", src.bytes(), kSrcVer, kDstVer, ctx);
         check(out.has_value(), "PlaySound translated");
         if (out) {
@@ -549,6 +553,129 @@ void testBlockMapAndChunk() {
     }
 }
 
+void testProtocol2259Prep() {
+    TranslateCtx ctx;
+    ctx.startGame.spawn = {0, 64, 0};
+
+    // Text 2259：参数组末尾的 queue 布尔必须吃掉，否则 xuid/platform 读错位。
+    {
+        Writer src;
+        src.writeBool(false);
+        src.writeByte(2);
+        src.writeByte(3); // POPUP
+        src.writeString("%s");
+        src.writeUnsignedVarInt(1);
+        src.writeString("a");
+        src.writeBool(true); // 2259 queue
+        src.writeString("1");
+        src.writeString("w");
+        src.writeBool(false);
+        auto out = translatePacket("TextPacket", src.bytes(), 2259, kDstVer, ctx);
+        check(out.has_value(), "Text 2259 translated");
+        if (out) {
+            Reader r(*out);
+            std::uint8_t t = 0; bool needs = true; std::string msg, xuid, platform, p;
+            std::uint32_t n = 0;
+            bool ok = r.readByte(t) && t == 3;
+            ok &= r.readBool(needs) && !needs;
+            ok &= r.readString(msg) && msg == "%s";
+            ok &= r.readUnsignedVarInt(n) && n == 1 && r.readString(p) && p == "a";
+            ok &= r.readString(xuid) && xuid == "1";
+            ok &= r.readString(platform) && platform == "w";
+            check(ok && r.eof(), "Text 2259 -> 419 layout");
+        }
+    }
+
+    // PlaySound 2259：完整剥离 loop/bypass/handle/playback/delay/attach 六段附加字段。
+    {
+        Writer src;
+        src.writeString("random.click");
+        src.writeBlockPos(2259, {1, 64, -2});
+        src.writeFloat(0.5F);
+        src.writeFloat(1.2F);
+        src.writeVarInt(3);
+        src.writeBool(true);
+        src.writeBool(true);
+        src.writeI64(1234567890123LL);
+        src.writeBool(true);
+        src.writeFloat(0.25F);
+        src.writeBool(true);
+        src.writeFloat(0.1F);
+        src.writeBool(true);
+        src.writeUnsignedVarLong(42);
+        auto out = translatePacket("PlaySoundPacket", src.bytes(), 2259, kDstVer, ctx);
+        check(out.has_value(), "PlaySound 2259 translated");
+        if (out) {
+            Reader r(*out);
+            std::string snd; std::array<std::int32_t, 3> pos{};
+            float v = 0, p = 0;
+            bool ok = r.readString(snd) && snd == "random.click";
+            ok &= r.readBlockPos(kDstVer, pos);
+            ok &= r.readFloat(v) && r.readFloat(p);
+            check(ok && v == 0.5F && pos[1] == 64 && r.eof(), "PlaySound 2259 -> 419 layout");
+        }
+    }
+
+    // AddPlayer 2259：骑乘方块多出的 24 字节不能把 device 字段顶歪。
+    {
+        Writer src;
+        for (int i = 0; i < 16; ++i) src.writeByte(1);
+        src.writeString("Rider");
+        src.writeUnsignedVarLong(77);
+        src.writeString("");
+        src.writeVec3({1.0F, 64.0F, 2.0F});
+        src.writeVec3({0.0F, 0.0F, 0.0F});
+        src.writeVec3({0.0F, 0.0F, 0.0F});
+        src.writeI16(0); src.writeU16(0); src.writeVarInt(0); src.writeBool(false);
+        src.writeUnsignedVarInt(0); src.writeUnsignedVarInt(0); // ItemV4 空手
+        src.writeVarInt(0);      // gamemode
+        src.writeUnsignedVarInt(0); // meta
+        src.writeUnsignedVarInt(0); src.writeUnsignedVarInt(0); // properties
+        src.writeI64(123);
+        src.writeByte(1); src.writeByte(0);
+        src.writeByte(0);        // abilities
+        src.writeUnsignedVarInt(0); // links
+        src.writeBool(true);     // passenger
+        src.writeBlockPos(2259, {2, 64, 3});
+        src.writeVec3({0.0F, 1.0F, 0.0F});
+        src.writeFloat(0.0F); src.writeFloat(0.0F); src.writeByte(0);
+        src.writeI64(12345);     // BlockType u64
+        for (int i = 0; i < 16; ++i) src.writeByte(2); // PackUUID
+        src.writeString("Android"); src.writeI32(1);
+        auto out = translatePacket("AddPlayerPacket", src.bytes(), 2259, kDstVer, ctx);
+        check(out.has_value(), "AddPlayer 2259 translated");
+        if (out) {
+            Reader r(*out);
+            std::vector<std::uint8_t> uuid;
+            std::string name;
+            bool ok = r.readBytes(16, uuid) && r.readString(name) && name == "Rider";
+            std::int64_t eid = 0; std::uint64_t rid = 0; std::string chat;
+            ok &= r.readVarLong(eid) && eid == 123;
+            ok &= r.readUnsignedVarLong(rid) && rid == 77;
+            ok &= r.readString(chat);
+            check(ok, "AddPlayer 2259 -> 419 head");
+        }
+    }
+
+    // NetworkSettings 2259：11 字节 -> 419 的 2 字节 compression_threshold。
+    {
+        Writer src;
+        src.writeU16(256);
+        src.writeU16(0);
+        src.writeBool(true);
+        src.writeByte(5);
+        src.writeFloat(1.5F);
+        src.writeByte(1); // 2259 sctp_profile
+        auto out = translatePacket("NetworkSettingsPacket", src.bytes(), 2259, kDstVer, ctx);
+        check(out.has_value(), "NetworkSettings 2259 translated");
+        if (out) {
+            Reader r(*out);
+            std::uint16_t threshold = 0;
+            check(r.readU16(threshold) && threshold == 256 && r.eof(), "NetworkSettings 2259 -> 419 layout");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -560,6 +687,7 @@ int main() {
     testBlockPosVersions();
     testTranslateLoginChain();
     testBlockMapAndChunk();
+    testProtocol2259Prep();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }

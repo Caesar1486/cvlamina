@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/Caesar1486/cvlamina"
-version = "0.2.3"
+version = "0.3.0"
 
 [info]
 name = "CVLamina"

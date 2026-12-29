@@ -217,8 +217,9 @@ bool xText(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::vector<std::string> params;
     bool hasSource = (t == 1 || t == 7 || t == 8);
     if (hasSource && !r.readString(src)) return false;
-    bool hasMsg    = (t == 0 || t == 5 || t == 6 || t == 1 || t == 7 || t == 8 || t == 10 || t == 11);
+    bool hasMsg    = (t == 0 || t == 5 || t == 6 || t == 1 || t == 7 || t == 8 || t == 9 || t == 10 || t == 11);
     bool hasParams = (t == 2 || t == 3 || t == 4);
+    bool queue = false;
     if (hasMsg) {
         if (!r.readString(msg)) return false;
     } else if (hasParams) {
@@ -227,6 +228,7 @@ bool xText(Reader& r, Writer& w, int srcVer, int dstVer) {
         params.resize(n);
         for (auto& p : params)
             if (!r.readString(p)) return false;
+        if (srcVer >= 2259 && !r.readBool(queue)) return false;
     } else {
         return false;
     }
@@ -253,6 +255,7 @@ bool xText(Reader& r, Writer& w, int srcVer, int dstVer) {
     if (hasParams) {
         w.writeUnsignedVarInt(static_cast<std::uint32_t>(params.size()));
         for (auto const& p : params) w.writeString(p);
+        if (dstVer >= 2259) w.writeBool(queue);
     }
     w.writeString(xuid);
     w.writeString(platform);
@@ -299,10 +302,58 @@ bool xPlaySound(Reader& r, Writer& w, int srcVer, int dstVer) {
     float volume = 0.0F, pitch = 0.0F;
     if (!r.readString(sound) || !readBlockPos(r, srcVer, pos) || !r.readFloat(volume) || !r.readFloat(pitch))
         return false;
+
+    std::uint32_t loopUnsigned = 0;
+    std::int32_t  loop = 0;
+    bool         bypass = false, hasHandle = false, hasPlayback = false, hasDelay = false, hasAttach = false;
+    std::int64_t handle = 0;
+    float        playback = 0.0F, delay = 0.0F;
+    std::uint64_t attach = 0;
+    if (srcVer >= 975) {
+        if (srcVer >= 2168 && srcVer < 2193) {
+            if (!r.readUnsignedVarInt(loopUnsigned)) return false;
+            loop = static_cast<std::int32_t>(loopUnsigned);
+        } else if (srcVer >= 2193) {
+            if (!r.readVarInt(loop) || !r.readBool(bypass)) return false;
+        }
+        if (!r.readBool(hasHandle)) return false;
+        if (hasHandle && !r.readI64(handle)) return false;
+        if (srcVer >= 2193) {
+            if (!r.readBool(hasPlayback)) return false;
+            if (hasPlayback && !r.readFloat(playback)) return false;
+        }
+        if (srcVer >= 2259) {
+            if (!r.readBool(hasDelay)) return false;
+            if (hasDelay && !r.readFloat(delay)) return false;
+            if (!r.readBool(hasAttach)) return false;
+            if (hasAttach && !r.readUnsignedVarLong(attach)) return false;
+        }
+    }
+
     w.writeString(sound);
     w.writeBlockPos(dstVer, pos);
     w.writeFloat(volume);
     w.writeFloat(pitch);
+    if (dstVer >= 975) {
+        if (dstVer >= 2168 && dstVer < 2193) {
+            w.writeUnsignedVarInt(static_cast<std::uint32_t>(loop));
+        } else if (dstVer >= 2193) {
+            w.writeVarInt(loop);
+            w.writeBool(bypass);
+        }
+        w.writeBool(hasHandle);
+        if (hasHandle) w.writeI64(handle);
+        if (dstVer >= 2193) {
+            w.writeBool(hasPlayback);
+            if (hasPlayback) w.writeFloat(playback);
+        }
+        if (dstVer >= 2259) {
+            w.writeBool(hasDelay);
+            if (hasDelay) w.writeFloat(delay);
+            w.writeBool(hasAttach);
+            if (hasAttach) w.writeUnsignedVarLong(attach);
+        }
+    }
     return true;
 }
 
@@ -716,6 +767,8 @@ bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
             if (!readBlockPos(r, srcVer, bp) || !r.readVec3(v) || !r.readFloat(f1) || !r.readFloat(f2) ||
                 !r.readByte(u))
                 return false;
+            // 2259（1.26.70）在骑乘姿态后补 BlockType(u64) + PackUUID(16B)。
+            if (srcVer >= 2259 && !r.skip(24)) return false;
         }
     }
     if (!r.readString(device)) return false;
@@ -849,6 +902,30 @@ Bytes resourcePackStack419(std::string const& version) {
     return w.take();
 }
 
+bool xNetworkSettings(Reader& r, Writer& w, int srcVer, int dstVer) {
+    std::uint16_t threshold = 0, algorithm = 0;
+    bool          throttleEnabled = false;
+    std::uint8_t  throttleThreshold = 0, sctp = 0;
+    float         throttleScalar = 0.0F;
+    if (!r.readU16(threshold)) return false;
+    if (srcVer >= 554) {
+        if (!r.readU16(algorithm) || !r.readBool(throttleEnabled) || !r.readByte(throttleThreshold) ||
+            !r.readFloat(throttleScalar))
+            return false;
+    }
+    if (srcVer >= 2259 && !r.readByte(sctp)) return false;
+
+    w.writeU16(threshold);
+    if (dstVer >= 554) {
+        w.writeU16(algorithm);
+        w.writeBool(throttleEnabled);
+        w.writeByte(throttleThreshold);
+        w.writeFloat(throttleScalar);
+    }
+    if (dstVer >= 2259) w.writeByte(sctp);
+    return true;
+}
+
 struct Entry {
     char const*     name;
     int             id;
@@ -859,6 +936,7 @@ Entry const* findEntry(std::string_view name) {
     static Entry const kTable[] = {
         {"PlayStatusPacket", 2, xPlayStatus},
         {"DisconnectPacket", 5, xDisconnect},
+        {"NetworkSettingsPacket", 143, xNetworkSettings},
         {"TextPacket", 9, xText},
         {"SetTimePacket", 10, xVarInt1},
         {"SetDifficultyPacket", 60, xUVarInt1},
@@ -928,6 +1006,7 @@ const char* packetNameById(int id) {
     }
     static Entry const kTable[] = {
         {"PlayStatusPacket", 2, nullptr},          {"DisconnectPacket", 5, nullptr},
+        {"NetworkSettingsPacket", 143, nullptr},
         {"TextPacket", 9, nullptr},                {"SetTimePacket", 10, nullptr},
         {"SetDifficultyPacket", 60, nullptr},      {"ChunkRadiusUpdatedPacket", 70, nullptr},
         {"SetPlayerGameTypePacket", 62, nullptr},  {"LevelEventPacket", 25, nullptr},

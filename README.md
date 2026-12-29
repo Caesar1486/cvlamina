@@ -2,13 +2,15 @@
 
 CVLamina 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
 
+核心翻译层已兼容 1.26.70 / 1.26.71（协议 2259）新增字段：Text 参数组 queue、PlaySound 完整附加字段与 Attach Options、AddPlayer 骑乘方块附加块、NetworkSettings SCTP 字节。当前构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60，等 LeviLamina 上游发布 1.26.70+ 对应版本后再切换服务端目标协议。
+
 和 [CVStone](https://github.com/Caesar1486/cvstone) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
 
 ## English
 
 **CVLamina — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway.
+1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
 
 [![build](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvlamina)](https://github.com/Caesar1486/cvlamina/releases)
@@ -21,7 +23,8 @@ CVLamina 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上
 | 客户端版本 | 协议 | 状态 |
 | --- | --- | --- |
 | 1.26.60 | 2225 | 服务端原生，直连 19132，不翻译 |
-| 1.16.201 | 422 | 登录、StartGame 419、资源包、地形 v8、文本 / 玩家 / 实体 / 掉落物、经网关挖掘 |
+| 1.26.71 / 1.26.70 | 2259 | 核心翻译层已兼容 2259 字段；实际运行待 LeviLamina 支持 BDS 1.26.70+ |
+| 1.16.201 | 422 | 登录、StartGame 419、资源包、地形 v8、文本 / 玩家 / 实体 / 掉落物、NetworkSettings、经网关挖掘 |
 | 1.16.100 | 419 | 和 422 共用 StartGame 419 |
 
 MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外不动。
@@ -34,7 +37,7 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 ```
 
 - 网关负责 RakNet 10 ↔ 11，把 1.16 的 `player_action` 合成 1.26 的 `PlayerAuthInput`，把 Login 的协议号写成 422。仓库：[crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
-- MOD 负责 422 ⇄ 2225 的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。
+- MOD 负责 422 ⇄ 服务端协议（2225/2259）的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。
 
 ## 要求
 
