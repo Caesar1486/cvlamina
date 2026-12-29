@@ -25,8 +25,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/AppData/Local/.xmake
-          key: xmake-levilamina-26.60.14-v2
-          restore-keys: xmake-levilamina-
+          key: xmake-levilamina-26.60.14-v3
       - name: Setup LLVM 22
         uses: ZhongRuoyu/setup-llvm@v0
         with:
