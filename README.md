@@ -12,8 +12,8 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支�
 
 1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
 
-[![build](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvlamina/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/Caesar1486/cvlamina)](https://github.com/Caesar1486/cvlamina/releases)
+[![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![LeviLamina](https://img.shields.io/badge/LeviLamina-26.60.x-lightgrey.svg)
 ![BDS](https://img.shields.io/badge/BDS-1.26.60-lightgrey.svg)
@@ -50,7 +50,7 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 
 ## 安装
 
-从 [Releases](https://github.com/Caesar1486/cvlamina/releases) 下载 `CVLL-server-windows-x64.zip`，解压到 `mods/`：
+从 [Releases](https://github.com/Caesar1486/cvll/releases) 下载 `CVLL-server-windows-x64.zip`，解压到 `mods/`：
 
 ```
 mods/CVLL/CVLL.dll
@@ -60,7 +60,7 @@ mods/CVLL/manifest.json
 或者用 lip（`lip.toml` 已写好）：
 
 ```bash
-lip install github.com/Caesar1486/cvlamina
+lip install github.com/Caesar1486/cvll
 ```
 
 **网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
