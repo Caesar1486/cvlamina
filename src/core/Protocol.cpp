@@ -92,6 +92,9 @@ bool readPod(Reader& reader, T& out) {
 }
 } // namespace
 
+bool Reader::readU32(std::uint32_t& out) { return readPod(*this, out); }
+bool Reader::readU64(std::uint64_t& out) { return readPod(*this, out); }
+
 bool Reader::readBool(bool& out) {
     std::uint8_t b = 0;
     if (!readByte(b)) return false;
@@ -168,6 +171,9 @@ void writePod(Writer& writer, T const& value) {
 void Writer::writeBool(bool value) { writeByte(value ? 1 : 0); }
 void Writer::writeI16(std::int16_t value) { writePod(*this, value); }
 void Writer::writeU16(std::uint16_t value) { writePod(*this, value); }
+void Writer::writeU32(std::uint32_t value) { writePod(*this, value); }
+void Writer::writeU64(std::uint64_t value) { writePod(*this, value); }
+
 void Writer::writeI32(std::int32_t value) { writePod(*this, value); }
 void Writer::writeI64(std::int64_t value) { writePod(*this, value); }
 void Writer::writeFloat(float value) { writePod(*this, value); }

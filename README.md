@@ -132,7 +132,7 @@ lip install github.com/Caesar1486/cvll
 - 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
 - 支持范围是 1.16.100–1.16.220（协议 419–431）；1.17–1.26 的旧客户端还没做完整地形/包翻译。
 - 1.16.210 / 1.16.220 的 LevelChunk 仍用 1.16.201 的方块状态表（554 条）重编码，新版本新增方块状态会回退；StartGame / 资源包布局按 428 / 431 单独生成。
-- 1.16 全线的真机或模拟客户端进服实测还没做，目前只有 Linux 核心单测（282 项通过）和 Windows CI 构建。
+- 1.16 全线的真机或模拟客户端进服实测还没做，目前只有 Linux 核心单测（314 项通过）和 Windows CI 构建。
 
 ## 从源码构建
 
@@ -149,7 +149,7 @@ xmake -y
 
 ```bash
 g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_tests && ./core_tests
-# core_tests: passed=282 failed=0
+# core_tests: passed=314 failed=0
 ```
 
 ## 实测记录

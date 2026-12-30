@@ -922,6 +922,222 @@ void testPackBuildersByVersion() {
     }
 }
 
+
+void testModernPacketLayouts() {
+    TranslateCtx ctx;
+
+    // TextPacket：898+ 分组标签布局 -> 419，以及 898 保留 filtered。
+    {
+        Writer src;
+        src.writeBool(false);          // needs_translation
+        src.writeByte(1);              // group: chat
+        src.writeByte(1);              // type chat
+        src.writeString("bob"); src.writeString("hello");
+        src.writeString("1"); src.writeString("w");
+        src.writeBool(true); src.writeString("filtered");
+        auto out = translatePacket("TextPacket", src.bytes(), 2225, 419, ctx);
+        check(out.has_value(), "Text 898 -> 419 translated");
+        if (out) {
+            Reader r(*out);
+            std::uint8_t t = 0; bool needs = true; std::string a, b, x, p;
+            check(r.readByte(t) && t == 1 && r.readBool(needs) && !needs && r.readString(a) && a == "bob" &&
+                  r.readString(b) && b == "hello" && r.readString(x) && x == "1" && r.readString(p) && p == "w" &&
+                  r.eof(), "Text 898 -> 419 layout");
+        }
+        auto modern = translatePacket("TextPacket", src.bytes(), 2225, 898, ctx);
+        check(modern.has_value(), "Text 898 -> 898 translated");
+        if (modern) {
+            Reader r(*modern);
+            bool needs = true, hasF = false; std::uint8_t g = 0, t = 0; std::string l, a, b, x, p, f;
+            bool ok = r.readBool(needs) && !needs && r.readByte(g) && g == 1;
+            for (int i = 0; i < 3; ++i) ok = ok && r.readString(l);
+            ok = ok && r.readByte(t) && t == 1 && r.readString(a) && a == "bob" && r.readString(b) && b == "hello";
+            ok = ok && r.readString(x) && r.readString(p) && r.readBool(hasF) && hasF && r.readString(f) && f == "filtered";
+            check(ok && r.eof(), "Text 898 -> 898 layout");
+        }
+    }
+
+    // Disconnect 712 的 filtered 字段。
+    {
+        Writer src;
+        src.writeVarInt(1); src.writeBool(false); src.writeString("bye"); src.writeString("filtered");
+        auto out = translatePacket("DisconnectPacket", src.bytes(), 2225, 419, ctx);
+        check(out.has_value(), "Disconnect 712 -> 419 translated");
+        if (out) {
+            Reader r(*out); bool hide = true; std::string msg;
+            check(r.readBool(hide) && !hide && r.readString(msg) && msg == "bye" && r.eof(), "Disconnect 712 -> 419 layout");
+        }
+    }
+
+    // Animate 898 u8 动作 + swing/hand。
+    {
+        Writer src;
+        src.writeByte(3); src.writeUnsignedVarLong(5); src.writeFloat(0.5F); src.writeBool(false); src.writeByte(1);
+        auto out = translatePacket("AnimatePacket", src.bytes(), 2225, 419, ctx);
+        check(out.has_value(), "Animate 924 -> 419 translated");
+        if (out) {
+            Reader r(*out); std::int32_t action = 0; std::uint64_t rid = 0;
+            check(r.readVarInt(action) && action == 3 && r.readUnsignedVarLong(rid) && rid == 5 && r.eof(),
+                  "Animate 924 -> 419 layout");
+        }
+    }
+
+    // EntityMotion 662+ tick。
+    {
+        Writer src;
+        src.writeUnsignedVarLong(7); src.writeVec3({1.0F, 2.0F, 3.0F}); src.writeUnsignedVarLong(99);
+        auto out419 = translatePacket("SetEntityMotionPacket", src.bytes(), 2225, 419, ctx);
+        check(out419.has_value(), "EntityMotion -> 419");
+        if (out419) {
+            Reader r(*out419); std::uint64_t rid = 0; std::array<float, 3> v{};
+            check(r.readUnsignedVarLong(rid) && rid == 7 && r.readVec3(v) && r.eof(), "EntityMotion -> 419 drops tick");
+        }
+        auto out662 = translatePacket("SetEntityMotionPacket", src.bytes(), 2225, 662, ctx);
+        check(out662.has_value(), "EntityMotion -> 662");
+        if (out662) {
+            Reader r(*out662); std::uint64_t rid = 0, tick = 0; std::array<float, 3> v{};
+            check(r.readUnsignedVarLong(rid) && r.readVec3(v) && r.readUnsignedVarLong(tick) && tick == 99 && r.eof(),
+                  "EntityMotion -> 662 keeps tick");
+        }
+    }
+
+    // MobEffect：2225 tick(uvarlong)+ambient，662 是 u64，818–974 没有 tick。
+    {
+        Writer src;
+        src.writeUnsignedVarLong(3); src.writeByte(1); src.writeVarInt(2); src.writeVarInt(0); src.writeBool(true);
+        src.writeVarInt(100); src.writeUnsignedVarLong(77); src.writeBool(true);
+        auto out662 = translatePacket("MobEffectPacket", src.bytes(), 2225, 662, ctx);
+        check(out662.has_value(), "MobEffect -> 662");
+        if (out662) {
+            Reader r(*out662); std::uint64_t rid = 0, tick = 0; std::uint8_t ev = 0; std::int32_t e = 0, a = 0, d = 0; bool p = false;
+            bool ok = r.readUnsignedVarLong(rid) && r.readByte(ev) && r.readVarInt(e) && r.readVarInt(a) && r.readBool(p) &&
+                      r.readVarInt(d) && r.readU64(tick);
+            check(ok && tick == 77 && r.eof(), "MobEffect -> 662 layout");
+        }
+        auto out898 = translatePacket("MobEffectPacket", src.bytes(), 2225, 898, ctx);
+        check(out898.has_value(), "MobEffect -> 898");
+        if (out898) {
+            Reader r(*out898); std::uint64_t rid = 0; std::uint8_t ev = 0; std::int32_t e = 0, a = 0, d = 0; bool p = false;
+            bool ok = r.readUnsignedVarLong(rid) && r.readByte(ev) && r.readVarInt(e) && r.readVarInt(a) && r.readBool(p) &&
+                      r.readVarInt(d);
+            check(ok && r.eof(), "MobEffect -> 898 drops tick");
+        }
+        auto out975 = translatePacket("MobEffectPacket", src.bytes(), 2225, 975, ctx);
+        check(out975.has_value(), "MobEffect -> 975");
+        if (out975) {
+            Reader r(*out975); std::uint64_t rid = 0, tick = 0; std::uint8_t ev = 0; std::int32_t e = 0, a = 0, d = 0; bool p = false, amb = false;
+            bool ok = r.readUnsignedVarLong(rid) && r.readByte(ev) && r.readVarInt(e) && r.readVarInt(a) && r.readBool(p) &&
+                      r.readVarInt(d) && r.readUnsignedVarLong(tick) && r.readBool(amb);
+            check(ok && tick == 77 && amb && r.eof(), "MobEffect -> 975 keeps tick+ambient");
+        }
+    }
+
+    // UpdatePlayerGameType 671+ tick。
+    {
+        Writer src;
+        src.writeVarInt(1); src.writeVarLong(5); src.writeVarInt(42);
+        auto out419 = translatePacket("UpdatePlayerGameTypePacket", src.bytes(), 2225, 419, ctx);
+        auto out671 = translatePacket("UpdatePlayerGameTypePacket", src.bytes(), 2225, 671, ctx);
+        check(out419.has_value() && out671.has_value(), "UpdatePlayerGameType translated");
+        if (out419) { Reader r(*out419); std::int32_t g = 0, t = 0; std::int64_t id = 0; check(r.readVarInt(g) && r.readVarLong(id) && r.eof(), "UpdatePlayerGameType -> 419 drops tick"); }
+        if (out671) { Reader r(*out671); std::int32_t g = 0, t = 0; std::int64_t id = 0; check(r.readVarInt(g) && r.readVarLong(id) && r.readVarInt(t) && t == 42 && r.eof(), "UpdatePlayerGameType -> 671 keeps tick"); }
+    }
+
+    // ChunkPublisher 544+ 已发布区块列表。
+    {
+        Writer src;
+        src.writeBlockPos(2225, {1, 64, -2}); src.writeVarInt(4); src.writeU32(1); src.writeVarInt(3); src.writeVarInt(-5);
+        auto out419 = translatePacket("NetworkChunkPublisherUpdatePacket", src.bytes(), 2225, 419, ctx);
+        auto out898 = translatePacket("NetworkChunkPublisherUpdatePacket", src.bytes(), 2225, 898, ctx);
+        check(out419.has_value() && out898.has_value(), "ChunkPublisher translated");
+        if (out419) { Reader r(*out419); std::array<std::int32_t, 3> p{}; std::int32_t rad = 0; check(r.readBlockPos(419, p) && r.readVarInt(rad) && rad == 4 && r.eof(), "ChunkPublisher -> 419 drops list"); }
+        if (out898) {
+            Reader r(*out898); std::array<std::int32_t, 3> p{}; std::int32_t rad = 0, x = 0, z = 0; std::uint32_t n = 0;
+            check(r.readBlockPos(898, p) && r.readVarInt(rad) && r.readU32(n) && n == 1 && r.readVarInt(x) && x == 3 && r.readVarInt(z) && z == -5 && r.eof(),
+                  "ChunkPublisher -> 898 keeps list");
+        }
+    }
+
+    // SetEntityData：源 2168+ 才有 legacy 字节；557+ 有 properties。
+    {
+        Writer src;
+        src.writeUnsignedVarLong(1);
+        src.writeUnsignedVarInt(1); src.writeUnsignedVarInt(0); src.writeUnsignedVarInt(2); src.writeByte(7); src.writeVarInt(9);
+        src.writeUnsignedVarInt(1); src.writeVarInt(2); src.writeVarInt(5);
+        src.writeUnsignedVarInt(1); src.writeVarInt(3); src.writeFloat(1.5F);
+        src.writeUnsignedVarLong(55);
+        auto out419 = translatePacket("SetEntityDataPacket", src.bytes(), 2225, 419, ctx);
+        check(out419.has_value(), "SetEntityData -> 419");
+        if (out419) {
+            Reader r(*out419); std::uint32_t rid = 0, n = 0, k = 0, ty = 0; std::int32_t val = 0; std::int64_t tick = 0;
+            bool ok = r.readUnsignedVarInt(rid) && r.readUnsignedVarInt(n) && n == 1 && r.readUnsignedVarInt(k) && r.readUnsignedVarInt(ty) && ty == 2 && r.readVarInt(val) && val == 9 && r.readVarLong(tick) && tick == 55 && r.eof();
+            check(ok, "SetEntityData -> 419 drops legacy+properties");
+        }
+        auto out685 = translatePacket("SetEntityDataPacket", src.bytes(), 2225, 685, ctx);
+        check(out685.has_value(), "SetEntityData -> 685");
+        if (out685) {
+            Reader r(*out685); std::uint64_t rid = 0; std::uint32_t n = 0, k = 0, ty = 0, cnt = 0; std::int32_t idx = 0, val = 0; float fv = 0; std::uint64_t tick = 0;
+            bool ok = r.readUnsignedVarLong(rid) && r.readUnsignedVarInt(n) && n == 1 && r.readUnsignedVarInt(k) && r.readUnsignedVarInt(ty) && ty == 2 && r.readVarInt(val) && val == 9;
+            ok = ok && r.readUnsignedVarInt(cnt) && cnt == 1 && r.readVarInt(idx) && idx == 2 && r.readVarInt(val) && val == 5;
+            ok = ok && r.readUnsignedVarInt(cnt) && cnt == 1 && r.readVarInt(idx) && idx == 3 && r.readFloat(fv) && fv == 1.5F;
+            ok = ok && r.readUnsignedVarLong(tick) && tick == 55 && r.eof();
+            check(ok, "SetEntityData -> 685 keeps properties");
+        }
+    }
+
+    // CommandOutput -> 898 现代布局（含 2259 raw_message）。
+    {
+        Writer src;
+        src.writeString("player"); src.writeBytes(std::span<const std::uint8_t>(std::array<std::uint8_t,16>{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}.data(), 16));
+        src.writeString("req-1"); src.writeI64(42); src.writeString("lastoutput"); src.writeI32(1);
+        src.writeUnsignedVarInt(1); src.writeString("commands.generic.unknown"); src.writeBool(false);
+        src.writeUnsignedVarInt(1); src.writeString("foo"); src.writeBool(true); src.writeString("raw-foo");
+        src.writeBool(true); src.writeString("data-x");
+        auto out = translatePacket("CommandOutputPacket", src.bytes(), 2259, 2259, ctx);
+        check(out.has_value(), "CommandOutput -> 2259 translated");
+        if (out) {
+            Reader r(*out); std::string origin, req, kind, id, p, raw, data; std::vector<std::uint8_t> uuid; std::int64_t pid = 0; std::uint32_t success = 0, n = 0, params = 0; bool internal = false, hasRaw = false, hasData = false; std::uint32_t u32 = 0;
+            bool ok = r.readString(origin) && origin == "player" && r.readBytes(16, uuid) && r.readString(req) && r.readI64(pid) && pid == 42 && r.readString(kind) && kind == "lastoutput" && r.readU32(success) && success == 1 && r.readUnsignedVarInt(n) && n == 1;
+            ok = ok && r.readString(id) && id == "commands.generic.unknown" && r.readBool(internal) && !internal && r.readUnsignedVarInt(params) && r.readString(p) && p == "foo";
+            ok = ok && r.readBool(hasRaw) && hasRaw && r.readString(raw) && raw == "raw-foo" && r.readBool(hasData) && hasData && r.readString(data) && data == "data-x" && r.eof();
+            check(ok, "CommandOutput -> 2259 layout");
+        }
+    }
+
+    // AddPlayer -> 现代目标（900）：abilities 带 vertical_fly_speed、links 带 angular、passenger_of_block 完整保留。
+    {
+        Writer src;
+        for (int i = 0; i < 16; ++i) src.writeByte(3);
+        src.writeString("Modern"); src.writeUnsignedVarLong(88); src.writeString("");
+        src.writeVec3({1.0F, 70.0F, 2.0F}); src.writeVec3({0.0F, 0.0F, 0.0F}); src.writeVec3({0.0F, 0.0F, 0.0F});
+        src.writeI16(0); src.writeU16(0); src.writeVarInt(0); src.writeBool(false); src.writeUnsignedVarInt(0); src.writeUnsignedVarInt(0);
+        src.writeVarInt(0);
+        src.writeUnsignedVarInt(0); // meta
+        src.writeUnsignedVarInt(0); src.writeUnsignedVarInt(0); // properties
+        src.writeI64(456); src.writeByte(1); src.writeByte(2);
+        src.writeByte(1); // abilities
+        src.writeU16(1); src.writeU32(0x7F); src.writeU32(0x7F); src.writeFloat(0.05F); src.writeFloat(1.5F); src.writeFloat(0.1F);
+        src.writeUnsignedVarInt(1); // links
+        src.writeVarLong(1); src.writeVarLong(2); src.writeByte(3); src.writeBool(true); src.writeBool(false); src.writeFloat(0.5F);
+        src.writeBool(true); // passenger_of_block
+        src.writeBlockPos(2225, {4, 65, -6}); src.writeVec3({0.0F, 0.5F, 0.0F}); src.writeFloat(15.0F); src.writeFloat(45.0F); src.writeByte(2);
+        src.writeString("Android"); src.writeI32(1);
+        auto out = translatePacket("AddPlayerPacket", src.bytes(), 2225, 900, ctx);
+        check(out.has_value(), "AddPlayer -> 900 translated");
+        if (out) {
+            Reader r(*out); std::vector<std::uint8_t> uuid; std::string name, chat, dev; std::uint64_t rid = 0; std::array<float,3> pos{}, motion{}, rot{}; std::int32_t item = 9, gm = 9, devOs = 0; std::uint32_t u = 0; std::int64_t eid = 0; std::uint8_t perm = 0, cmd = 0, abl = 0, linkType = 0; std::uint16_t ablType = 0; std::uint32_t allowed = 0, enabled = 0; float fly = 0, vfly = 0, walk = 0, ang = 0; bool imm = false, rider = false; std::int64_t from = 0, to = 0;
+            bool ok = r.readBytes(16, uuid) && r.readString(name) && name == "Modern" && r.readUnsignedVarLong(rid) && rid == 88 && r.readString(chat);
+            ok = ok && r.readVec3(pos) && r.readVec3(motion) && r.readVec3(rot);
+            ok = ok && r.readVarInt(item) && item == 0 && r.readVarInt(gm) && gm == 0 && r.readUnsignedVarInt(u) && u == 0;
+            ok = ok && r.readUnsignedVarInt(u) && r.readUnsignedVarInt(u) && r.readI64(eid) && eid == 456 && r.readByte(perm) && r.readByte(cmd);
+            ok = ok && r.readByte(abl) && abl == 1 && r.readU16(ablType) && r.readU32(allowed) && r.readU32(enabled) && r.readFloat(fly) && r.readFloat(vfly) && r.readFloat(walk);
+            ok = ok && r.readUnsignedVarInt(u) && u == 1 && r.readVarLong(from) && r.readVarLong(to) && r.readByte(linkType) && r.readBool(imm) && r.readBool(rider) && r.readFloat(ang);
+            ok = ok && r.readString(dev) && dev == "Android" && r.readI32(devOs) && devOs == 1 && r.eof();
+            check(ok && fly == 0.05F && vfly == 1.5F && walk == 0.1F && ang == 0.5F, "AddPlayer -> 900 full layout");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -938,6 +1154,7 @@ int main() {
     testCommandOutput419();
     testStartGameModernVersions();
     testPackBuildersByVersion();
+    testModernPacketLayouts();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }

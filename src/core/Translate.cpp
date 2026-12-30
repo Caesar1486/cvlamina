@@ -92,7 +92,7 @@ bool metaDecode(Reader& r, int srcVer, std::vector<MetaRow>& out) {
     for (std::uint32_t idx = 0; idx < n; ++idx) {
         MetaRow row;
         if (!r.readUnsignedVarInt(row.key) || !r.readUnsignedVarInt(row.type)) return false;
-        if (srcVer >= 685 && !r.readByte(row.legacy)) return false;
+        if (srcVer >= 2168 && !r.readByte(row.legacy)) return false;
         switch (row.type) {
             case 0: {
                 std::uint8_t b = 0;
@@ -152,7 +152,7 @@ void metaEncode(Writer& w, int dstVer, std::vector<MetaRow> const& rows) {
         auto const& row = *p;
         w.writeUnsignedVarInt(row.key);
         w.writeUnsignedVarInt(row.type);
-        if (dstVer >= 685) w.writeByte(row.legacy);
+        if (dstVer >= 2168) w.writeByte(row.legacy);
         switch (row.type) {
             case 0: w.writeByte(static_cast<std::uint8_t>(static_cast<std::int8_t>(row.i))); break;
             case 1: w.writeI16(static_cast<std::int16_t>(row.i)); break;
@@ -185,7 +185,7 @@ bool xDisconnect(Reader& r, Writer& w, int srcVer, int dstVer) {
         if (!r.readVarInt(reason) || !r.readBool(hide)) return false;
         if (!hide) {
             if (!r.readString(msg)) return false;
-            if (srcVer >= 685 && !r.readString(filtered)) return false;
+            if (srcVer >= 712 && !r.readString(filtered)) return false;
         }
     } else {
         if (!r.readBool(hide) || !r.readString(msg)) return false;
@@ -196,7 +196,7 @@ bool xDisconnect(Reader& r, Writer& w, int srcVer, int dstVer) {
         w.writeBool(hide);
         if (!hide) {
             w.writeString(msg);
-            if (dstVer >= 685) w.writeString(filtered);
+            if (dstVer >= 712) w.writeString(filtered);
         }
     } else {
         w.writeBool(hide);
@@ -205,22 +205,53 @@ bool xDisconnect(Reader& r, Writer& w, int srcVer, int dstVer) {
     return true;
 }
 
+int textGroup(int type) {
+    switch (type) {
+        case 0: case 5: case 6: case 9: case 10: case 11: return 0;
+        case 1: case 7: case 8: return 1;
+        case 2: case 3: case 4: return 2;
+        default: return -1;
+    }
+}
+
+void writeTextLabels(Writer& w, int group) {
+    if (group == 1) { w.writeString("chat"); w.writeString("whisper"); w.writeString("announcement"); }
+    else if (group == 2) { w.writeString("translate"); w.writeString("popup"); w.writeString("jukeboxPopup"); }
+    else {
+        w.writeString("raw"); w.writeString("tip"); w.writeString("systemMessage");
+        w.writeString("textObjectWhisper"); w.writeString("textObjectAnnouncement"); w.writeString("textObject");
+    }
+}
+
 bool xText(Reader& r, Writer& w, int srcVer, int dstVer) {
     bool         needs = false;
     std::uint8_t cat = 0, t = 0;
-    if (srcVer >= 685) {
-        if (!r.readBool(needs) || !r.readByte(cat) || !r.readByte(t)) return false;
+    if (srcVer >= 898) {
+        if (!r.readBool(needs) || !r.readByte(cat)) return false;
+        if (cat > 2) return false;
+        if (srcVer < 924) {
+            int n = cat == 0 ? 6 : 3;
+            for (int i = 0; i < n; ++i) {
+                std::string label;
+                if (!r.readString(label)) return false;
+            }
+        }
+        if (!r.readByte(t)) return false;
+    } else if (srcVer >= 685) {
+        if (!r.readByte(t) || !r.readBool(needs)) return false;
+        cat = static_cast<std::uint8_t>(textGroup(t) < 0 ? 0 : textGroup(t));
     } else {
         if (!r.readByte(t) || !r.readBool(needs)) return false;
+        cat = static_cast<std::uint8_t>(textGroup(t) < 0 ? 0 : textGroup(t));
     }
     std::string src, msg, xuid, platform, filtered;
     std::vector<std::string> params;
     bool hasSource = (t == 1 || t == 7 || t == 8);
-    if (hasSource && !r.readString(src)) return false;
     bool hasMsg    = (t == 0 || t == 5 || t == 6 || t == 1 || t == 7 || t == 8 || t == 9 || t == 10 || t == 11);
     bool hasParams = (t == 2 || t == 3 || t == 4);
     bool queue = false;
     if (hasMsg) {
+        if (hasSource && !r.readString(src)) return false;
         if (!r.readString(msg)) return false;
     } else if (hasParams) {
         std::uint32_t n = 0;
@@ -233,18 +264,25 @@ bool xText(Reader& r, Writer& w, int srcVer, int dstVer) {
         return false;
     }
     if (!r.readString(xuid) || !r.readString(platform)) return false;
-    if (srcVer >= 685) {
+    if (srcVer >= 898) {
         bool hasFiltered = false;
         if (!r.readBool(hasFiltered)) return false;
         if (hasFiltered && !r.readString(filtered)) return false;
+    } else if (srcVer >= 685) {
+        if (!r.readString(filtered)) return false;
     }
 
-    if (dstVer >= 685) {
-        if (cat == 0 && hasSource) cat = 1;
-        else if (cat == 0 && hasParams) cat = 2;
+    if (dstVer >= 898) {
+        int group = textGroup(t);
+        if (group < 0) return false;
         w.writeBool(needs);
-        w.writeByte(cat);
+        w.writeByte(static_cast<std::uint8_t>(group));
+        if (dstVer < 924) writeTextLabels(w, group);
         w.writeByte(t);
+    } else if (dstVer >= 685) {
+        if (t == 11) t = 10;
+        w.writeByte(t);
+        w.writeBool(needs);
     } else {
         if (t == 11) t = 10;
         w.writeByte(t);
@@ -259,8 +297,11 @@ bool xText(Reader& r, Writer& w, int srcVer, int dstVer) {
     }
     w.writeString(xuid);
     w.writeString(platform);
-    if (dstVer >= 685) {
-        w.writeBool(false);
+    if (dstVer >= 898) {
+        w.writeBool(!filtered.empty());
+        if (!filtered.empty()) w.writeString(filtered);
+    } else if (dstVer >= 685) {
+        w.writeString(filtered);
     }
     return true;
 }
@@ -369,12 +410,13 @@ bool xRespawn(Reader& r, Writer& w, int srcVer, int dstVer) {
 }
 
 bool xContainerClose(Reader& r, Writer& w, int srcVer, int dstVer) {
-    (void)dstVer;
-    std::uint8_t id = 0;
+    std::uint8_t id = 0, windowType = 0xFF;
     bool         server = false;
     if (!r.readByte(id)) return false;
+    if (srcVer >= 685 && !r.readByte(windowType)) return false;
     if (srcVer >= 407 && !r.readBool(server)) return false;
     w.writeByte(id);
+    if (dstVer >= 685) w.writeByte(windowType);
     if (dstVer >= 407) w.writeBool(server);
     return true;
 }
@@ -433,17 +475,37 @@ bool xTakeItem(Reader& r, Writer& w, int, int) {
     return true;
 }
 
-bool xAnimate(Reader& r, Writer& w, int, int) {
+bool xAnimate(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::int32_t  action = 0;
     std::uint64_t rid = 0;
     float         rowing = 0.0F;
-    if (!r.readVarInt(action) || !r.readUnsignedVarLong(rid)) return false;
-    if (action == 128 || action == 129) {
-        if (!r.readFloat(rowing)) return false;
+    std::string   swingSource;
+    bool          hasSwing = false;
+    std::uint8_t  hand = 0;
+    if (srcVer >= 898) {
+        std::uint8_t a8 = 0;
+        if (!r.readByte(a8) || !r.readUnsignedVarLong(rid) || !r.readFloat(rowing) || !r.readBool(hasSwing))
+            return false;
+        action = a8;
+        if (hasSwing && !r.readString(swingSource)) return false;
+        if (srcVer >= 924 && !r.eof() && !r.readByte(hand)) return false;
+    } else {
+        if (!r.readVarInt(action) || !r.readUnsignedVarLong(rid)) return false;
+        if ((action == 128 || action == 129) && srcVer != 471 && !r.readFloat(rowing)) return false;
     }
+    if (dstVer >= 898) {
+        w.writeByte(static_cast<std::uint8_t>(action & 0xFF));
+        w.writeUnsignedVarLong(rid);
+        w.writeFloat(rowing);
+        w.writeBool(hasSwing);
+        if (hasSwing) w.writeString(swingSource);
+        if (dstVer >= 924) w.writeByte(hand);
+        return true;
+    }
+    if (action < 0 || action > 5) action = 1;
     w.writeVarInt(action);
     w.writeUnsignedVarLong(rid);
-    if (action == 128 || action == 129) w.writeFloat(rowing);
+    if ((action == 128 || action == 129) && dstVer != 471) w.writeFloat(rowing);
     return true;
 }
 
@@ -495,12 +557,15 @@ bool xPlayerAction(Reader& r, Writer& w, int srcVer, int dstVer) {
     return true;
 }
 
-bool xEntityMotion(Reader& r, Writer& w, int, int) {
+bool xEntityMotion(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::uint64_t rid = 0;
     std::array<float, 3> vel{};
+    std::uint64_t tick = 0;
     if (!r.readUnsignedVarLong(rid) || !r.readVec3(vel)) return false;
+    if (srcVer >= 662 && !r.readUnsignedVarLong(tick)) return false;
     w.writeUnsignedVarLong(rid);
     w.writeVec3(vel);
+    if (dstVer >= 662) w.writeUnsignedVarLong(tick);
     return true;
 }
 
@@ -537,18 +602,23 @@ bool xSetEntityData(Reader& r, Writer& w, int srcVer, int dstVer) {
     if (!r.readUnsignedVarLong(rid)) return false;
     std::vector<MetaRow> meta;
     if (!metaDecode(r, srcVer, meta)) return false;
+    struct IntProp { std::int32_t idx, val; };
+    struct FloatProp { std::int32_t idx; float val; };
+    std::vector<IntProp> ints;
+    std::vector<FloatProp> floats;
+    if (srcVer >= 557) {
+        std::uint32_t n = 0;
+        if (!r.readUnsignedVarInt(n)) return false;
+        ints.resize(n);
+        for (auto& p : ints)
+            if (!r.readVarInt(p.idx) || !r.readVarInt(p.val)) return false;
+        if (!r.readUnsignedVarInt(n)) return false;
+        floats.resize(n);
+        for (auto& p : floats)
+            if (!r.readVarInt(p.idx) || !r.readFloat(p.val)) return false;
+    }
     std::uint64_t tick = 0;
     if (srcVer >= 685) {
-        std::uint32_t n = 0, n2 = 0;
-        std::uint32_t a = 0;
-        std::int32_t  b = 0;
-        float         f = 0.0F;
-        if (!r.readUnsignedVarInt(n)) return false;
-        for (std::uint32_t i = 0; i < n; ++i)
-            if (!r.readUnsignedVarInt(a) || !r.readVarInt(b)) return false;
-        if (!r.readUnsignedVarInt(n2)) return false;
-        for (std::uint32_t i = 0; i < n2; ++i)
-            if (!r.readUnsignedVarInt(a) || !r.readFloat(f)) return false;
         if (!r.readUnsignedVarLong(tick)) return false;
     } else {
         std::int64_t t = 0;
@@ -560,8 +630,12 @@ bool xSetEntityData(Reader& r, Writer& w, int srcVer, int dstVer) {
     if (dstVer >= 685) {
         w.writeUnsignedVarLong(rid);
         metaEncode(w, dstVer, meta);
-        w.writeUnsignedVarInt(0);
-        w.writeUnsignedVarInt(0);
+        if (dstVer >= 557) {
+            w.writeUnsignedVarInt(static_cast<std::uint32_t>(ints.size()));
+            for (auto const& p : ints) { w.writeVarInt(p.idx); w.writeVarInt(p.val); }
+            w.writeUnsignedVarInt(static_cast<std::uint32_t>(floats.size()));
+            for (auto const& p : floats) { w.writeVarInt(p.idx); w.writeFloat(p.val); }
+        }
         w.writeUnsignedVarLong(tick);
     } else {
         w.writeUnsignedVarInt(static_cast<std::uint32_t>(rid));
@@ -594,7 +668,7 @@ bool xActorMotion(Reader& r, Writer& w, int, int) {
     return true;
 }
 
-bool xMobEffect(Reader& r, Writer& w, int, int) {
+bool xMobEffect(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::uint64_t rid = 0;
     std::uint8_t  event = 0;
     std::int32_t  effect = 0, amplifier = 0, duration = 0;
@@ -602,12 +676,36 @@ bool xMobEffect(Reader& r, Writer& w, int, int) {
     if (!r.readUnsignedVarLong(rid) || !r.readByte(event) || !r.readVarInt(effect) || !r.readVarInt(amplifier) ||
         !r.readBool(particles) || !r.readVarInt(duration))
         return false;
+    std::uint64_t tick64 = 0;
+    std::uint64_t tickVar = 0;
+    bool ambient = false;
+    if (srcVer >= 662) {
+        if (srcVer >= 975) {
+            if (!r.readUnsignedVarLong(tickVar) || !r.readBool(ambient)) return false;
+            tick64 = tickVar;
+        } else if (srcVer >= 818) {
+            // 818–974：没有 tick 字段。
+        } else {
+            if (!r.readU64(tick64)) return false;
+            tickVar = tick64;
+        }
+    }
     w.writeUnsignedVarLong(rid);
     w.writeByte(event);
     w.writeVarInt(effect);
     w.writeVarInt(amplifier);
     w.writeBool(particles);
     w.writeVarInt(duration);
+    if (dstVer >= 662) {
+        if (dstVer >= 975) {
+            w.writeUnsignedVarLong(tickVar);
+            w.writeBool(ambient);
+        } else if (dstVer >= 818) {
+            // 818–974 无 tick。
+        } else {
+            w.writeU64(tick64);
+        }
+    }
     return true;
 }
 
@@ -622,12 +720,14 @@ bool xBlockPick(Reader& r, Writer& w, int srcVer, int dstVer) {
     return true;
 }
 
-bool xUpdatePlayerGameType(Reader& r, Writer& w, int, int) {
-    std::int32_t gamemode = 0;
+bool xUpdatePlayerGameType(Reader& r, Writer& w, int srcVer, int dstVer) {
+    std::int32_t gamemode = 0, tick = 0;
     std::int64_t rid = 0;
     if (!r.readVarInt(gamemode) || !r.readVarLong(rid)) return false;
+    if (srcVer >= 671 && !r.readVarInt(tick)) return false;
     w.writeVarInt(gamemode);
     w.writeVarLong(rid);
+    if (dstVer >= 671) w.writeVarInt(tick);
     return true;
 }
 
@@ -635,8 +735,20 @@ bool xChunkPublisher(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::array<std::int32_t, 3> pos{};
     std::int32_t radius = 0;
     if (!readBlockPos(r, srcVer, pos) || !r.readVarInt(radius)) return false;
+    std::vector<std::pair<std::int32_t, std::int32_t>> saved;
+    if (srcVer >= 544) {
+        std::uint32_t n = 0;
+        if (!r.readU32(n)) return false;
+        saved.resize(n);
+        for (auto& p : saved)
+            if (!r.readVarInt(p.first) || !r.readVarInt(p.second)) return false;
+    }
     w.writeBlockPos(dstVer, pos);
     w.writeVarInt(radius);
+    if (dstVer >= 544) {
+        w.writeU32(static_cast<std::uint32_t>(saved.size()));
+        for (auto const& p : saved) { w.writeVarInt(p.first); w.writeVarInt(p.second); }
+    }
     return true;
 }
 
@@ -692,10 +804,48 @@ struct Link {
     std::int64_t from = 0, to = 0;
     std::uint8_t type = 0;
     bool         immediate = false, riderInitiated = false;
+    float        angular = 0.0F;
 };
 
+struct AbilityLayer {
+    std::uint16_t type = 0;
+    std::uint32_t allowed = 0, enabled = 0;
+    float         fly = 0.05F, verticalFly = 1.0F, walk = 0.1F;
+};
+
+struct BlockPassenger {
+    bool has = false;
+    std::array<std::int32_t, 3> pos{};
+    std::array<float, 3> offset{};
+    float rotation = 0.0F, rotationLimit = 0.0F;
+    std::uint8_t emoteType = 0;
+};
+
+void writeEmptyItem(Writer& w, int dstVer) {
+    if (dstVer >= 2168) {
+        w.writeI16(0);
+        w.writeU16(0);
+        w.writeVarInt(0);
+        w.writeBool(false);
+        w.writeUnsignedVarInt(0);
+        static constexpr std::uint8_t kEmptyExtra[10] = {};
+        w.writeUnsignedVarInt(sizeof(kEmptyExtra));
+        w.writeBytes(kEmptyExtra);
+    } else {
+        w.writeVarInt(0);
+    }
+}
+
+void writeProperties(Writer& w, std::vector<std::pair<std::int32_t, std::int32_t>> const& ints,
+                     std::vector<std::pair<std::int32_t, float>> const& floats) {
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(ints.size()));
+    for (auto const& p : ints) { w.writeVarInt(p.first); w.writeVarInt(p.second); }
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(floats.size()));
+    for (auto const& p : floats) { w.writeVarInt(p.first); w.writeFloat(p.second); }
+}
+
 bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
-    if (srcVer < 685) return false;
+    if (srcVer < 534) return false;
     std::vector<std::uint8_t>    uuid;
     std::string                  username, chatId;
     std::uint64_t                rid = 0;
@@ -704,14 +854,19 @@ bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::int32_t                 gamemode = 0;
     std::uint8_t                 permission = 1, commandPerm = 0;
     std::vector<MetaRow>         meta;
+    std::vector<std::pair<std::int32_t, std::int32_t>> intProps;
+    std::vector<std::pair<std::int32_t, float>>        floatProps;
+    std::vector<AbilityLayer>    abilities;
     std::vector<Link>            links;
+    BlockPassenger               passenger;
     std::string                  device;
+    std::int32_t                 deviceOs = 0;
 
     if (!r.readBytes(16, uuid)) return false;
     if (!r.readString(username) || !r.readUnsignedVarLong(rid) || !r.readString(chatId)) return false;
     if (!r.readVec3(pos) || !r.readVec3(motion) || !r.readVec3(rot)) return false;
-    // hand: ItemV4
-    {
+    // hand：来源 1.26.40+ 为 ItemV4
+    if (srcVer >= 2168) {
         std::int16_t  networkId = 0;
         std::uint16_t count = 0;
         std::int32_t  m = 0, stackId = 0;
@@ -720,66 +875,157 @@ bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
         if (!r.readI16(networkId) || !r.readU16(count) || !r.readVarInt(m) || !r.readBool(hasStack)) return false;
         if (hasStack && !r.readVarInt(stackId)) return false;
         if (!r.readUnsignedVarInt(blockRuntime) || !r.readUnsignedVarInt(extraLen) || !r.skip(extraLen)) return false;
+    } else {
+        std::int32_t networkId = 0;
+        if (!r.readVarInt(networkId)) return false;
+        if (networkId != 0) {
+            std::uint16_t count = 0; std::int32_t m = 0, stackId = 0; bool hasStack = false;
+            std::int32_t blockRuntime = 0; std::uint32_t extraLen = 0;
+            if (!r.readU16(count) || !r.readVarInt(m) || !r.readBool(hasStack)) return false;
+            if (hasStack && !r.readVarInt(stackId)) return false;
+            if (!r.readVarInt(blockRuntime) || !r.readUnsignedVarInt(extraLen) || !r.skip(extraLen)) return false;
+        }
     }
     if (!r.readVarInt(gamemode)) return false;
     if (!metaDecode(r, srcVer, meta)) return false;
-    { // properties
-        std::uint32_t n = 0, a = 0;
-        std::int32_t  b = 0;
-        float         f = 0.0F;
-        if (!r.readUnsignedVarInt(n)) return false;
-        for (std::uint32_t i = 0; i < n; ++i)
-            if (!r.readUnsignedVarInt(a) || !r.readVarInt(b)) return false;
-        if (!r.readUnsignedVarInt(n)) return false;
-        for (std::uint32_t i = 0; i < n; ++i)
-            if (!r.readUnsignedVarInt(a) || !r.readFloat(f)) return false;
-    }
-    if (!r.readI64(eid) || !r.readByte(permission) || !r.readByte(commandPerm)) return false;
-    { // abilities
-        std::uint8_t n = 0;
-        if (!r.readByte(n)) return false;
-        for (std::uint8_t i = 0; i < n; ++i) {
-            std::uint16_t type = 0;
-            float         f = 0.0F;
-            if (!r.readU16(type) || !r.skip(8) || !r.readFloat(f) || !r.readFloat(f) || !r.readFloat(f)) return false;
-        }
-    }
-    { // links
+    if (srcVer >= 557) {
         std::uint32_t n = 0;
         if (!r.readUnsignedVarInt(n)) return false;
-        for (std::uint32_t i = 0; i < n; ++i) {
-            Link l;
-            float ang = 0.0F;
-            if (!r.readVarLong(l.from) || !r.readVarLong(l.to) || !r.readByte(l.type) || !r.readBool(l.immediate) ||
-                !r.readBool(l.riderInitiated) || !r.readFloat(ang))
+        intProps.resize(n);
+        for (auto& p : intProps)
+            if (!r.readVarInt(p.first) || !r.readVarInt(p.second)) return false;
+        if (!r.readUnsignedVarInt(n)) return false;
+        floatProps.resize(n);
+        for (auto& p : floatProps)
+            if (!r.readVarInt(p.first) || !r.readFloat(p.second)) return false;
+    }
+    if (!r.readI64(eid) || !r.readByte(permission) || !r.readByte(commandPerm)) return false;
+    {
+        std::uint8_t n = 0;
+        if (!r.readByte(n)) return false;
+        abilities.resize(n);
+        for (auto& a : abilities) {
+            if (!r.readU16(a.type) || !r.readU32(a.allowed) || !r.readU32(a.enabled) || !r.readFloat(a.fly))
                 return false;
-            links.push_back(l);
+            if (srcVer >= 776 && !r.readFloat(a.verticalFly)) return false;
+            if (!r.readFloat(a.walk)) return false;
         }
     }
-    { // passenger（可选）
-        bool hasPassenger = false;
-        if (!r.readBool(hasPassenger)) return false;
-        if (hasPassenger) {
-            std::array<std::int32_t, 3> bp{};
-            std::array<float, 3>        v{};
-            float                       f1 = 0.0F, f2 = 0.0F;
-            std::uint8_t                u = 0;
-            if (!readBlockPos(r, srcVer, bp) || !r.readVec3(v) || !r.readFloat(f1) || !r.readFloat(f2) ||
-                !r.readByte(u))
+    {
+        std::uint32_t n = 0;
+        if (!r.readUnsignedVarInt(n)) return false;
+        links.resize(n);
+        for (auto& l : links) {
+            if (!r.readVarLong(l.from) || !r.readVarLong(l.to) || !r.readByte(l.type) || !r.readBool(l.immediate) ||
+                !r.readBool(l.riderInitiated))
                 return false;
+            if (srcVer >= 712 && !r.readFloat(l.angular)) return false;
+        }
+    }
+    if (srcVer >= 2225) {
+        if (!r.readBool(passenger.has)) return false;
+        if (passenger.has) {
+            float f1 = 0.0F, f2 = 0.0F;
+            if (!readBlockPos(r, srcVer, passenger.pos) || !r.readVec3(passenger.offset) || !r.readFloat(f1) ||
+                !r.readFloat(f2) || !r.readByte(passenger.emoteType))
+                return false;
+            passenger.rotation = f1;
+            passenger.rotationLimit = f2;
             // 2259（1.26.70）在骑乘姿态后补 BlockType(u64) + PackUUID(16B)。
             if (srcVer >= 2259 && !r.skip(24)) return false;
         }
     }
     if (!r.readString(device)) return false;
-    std::int32_t deviceOs = 0;
     if (!r.eof() && !r.readI32(deviceOs)) return false;
 
-    // ---- 写 1.16.201 布局 ----
-    for (auto b : uuid) w.writeByte(b);
+    if (dstVer >= 534) {
+        w.writeBytes(uuid);
+        w.writeString(username);
+        w.writeUnsignedVarLong(rid);
+        w.writeString(chatId);
+        w.writeVec3(pos);
+        w.writeVec3(motion);
+        w.writeVec3(rot);
+        writeEmptyItem(w, dstVer);
+        w.writeVarInt(gamemode);
+        metaEncode(w, dstVer, meta);
+        if (dstVer >= 557) writeProperties(w, intProps, floatProps);
+        w.writeI64(eid);
+        w.writeByte(permission);
+        w.writeByte(commandPerm);
+        w.writeByte(static_cast<std::uint8_t>(abilities.size() > 255 ? 255 : abilities.size()));
+        for (std::size_t i = 0; i < abilities.size() && i < 255; ++i) {
+            auto const& a = abilities[i];
+            w.writeU16(a.type);
+            w.writeU32(a.allowed);
+            w.writeU32(a.enabled);
+            w.writeFloat(a.fly);
+            if (dstVer >= 776) w.writeFloat(a.verticalFly);
+            w.writeFloat(a.walk);
+        }
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(links.size()));
+        for (auto const& l : links) {
+            w.writeVarLong(l.from);
+            w.writeVarLong(l.to);
+            w.writeByte(l.type);
+            w.writeBool(l.immediate);
+            w.writeBool(l.riderInitiated);
+            if (dstVer >= 712) w.writeFloat(l.angular);
+        }
+        if (dstVer >= 2225) {
+            w.writeBool(passenger.has);
+            if (passenger.has) {
+                w.writeVarInt(passenger.pos[0]);
+                w.writeVarInt(passenger.pos[1]);
+                w.writeVarInt(passenger.pos[2]);
+                w.writeVec3(passenger.offset);
+                w.writeFloat(passenger.rotation);
+                w.writeFloat(passenger.rotationLimit);
+                w.writeByte(passenger.emoteType);
+            }
+        }
+        w.writeString(device);
+        w.writeI32(deviceOs);
+        return true;
+    }
+
+    // 503–533：老布局，但比 1.16 多 gamemode、没有属性段。
+    if (dstVer >= 503) {
+        w.writeBytes(uuid);
+        w.writeString(username);
+        w.writeVarLong(eid);
+        w.writeUnsignedVarLong(rid);
+        w.writeString(chatId);
+        w.writeVec3(pos);
+        w.writeVec3(motion);
+        w.writeVec3(rot);
+        writeEmptyItem(w, dstVer);
+        w.writeVarInt(gamemode);
+        metaEncode(w, dstVer, meta);
+        w.writeUnsignedVarInt(0); // flags1
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(commandPerm));
+        w.writeUnsignedVarInt(0); // flags2
+        w.writeUnsignedVarInt(1); // player_perm
+        w.writeUnsignedVarInt(0); // unused
+        w.writeI64(eid);          // eid2
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(links.size()));
+        for (auto const& l : links) {
+            w.writeVarLong(l.from);
+            w.writeVarLong(l.to);
+            w.writeByte(l.type);
+            w.writeBool(l.immediate);
+            w.writeBool(l.riderInitiated);
+        }
+        w.writeString(device);
+        w.writeI32(deviceOs);
+        return true;
+    }
+
+    // 1.16 老布局（419–431）
+    w.writeBytes(uuid);
     w.writeString(username);
     w.writeVarLong(eid);
-    w.writeUnsignedVarInt(static_cast<std::uint32_t>(rid));
+    w.writeUnsignedVarLong(rid);
     w.writeString(chatId);
     w.writeVec3(pos);
     w.writeVec3(motion);
@@ -802,7 +1048,6 @@ bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
     }
     w.writeString(device);
     w.writeI32(deviceOs);
-    (void)gamemode;
     return true;
 }
 
@@ -1091,7 +1336,7 @@ bool xCommandOutput(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::uint32_t success = static_cast<std::uint32_t>(successRaw);
     std::uint32_t msgCount = 0;
     if (!r.readUnsignedVarInt(msgCount)) return false;
-    struct Msg { bool internal = false; std::string id; std::vector<std::string> params; };
+    struct Msg { bool internal = false; std::string id; std::vector<std::string> params; bool hasRaw = false; std::string raw; };
     std::vector<Msg> msgs;
     msgs.reserve(msgCount);
     for (std::uint32_t i = 0; i < msgCount; ++i) {
@@ -1103,8 +1348,8 @@ bool xCommandOutput(Reader& r, Writer& w, int srcVer, int dstVer) {
             std::string s; if (!r.readString(s)) return false; m.params.push_back(std::move(s));
         }
         if (srcVer >= 2259) {
-            bool hasRaw = false; if (!r.readBool(hasRaw)) return false;
-            if (hasRaw) { std::string raw; if (!r.readString(raw)) return false; }
+            if (!r.readBool(m.hasRaw)) return false;
+            if (m.hasRaw && !r.readString(m.raw)) return false;
         }
         msgs.push_back(std::move(m));
     }
@@ -1112,6 +1357,33 @@ bool xCommandOutput(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::string data;
     if (!r.readBool(hasData)) return false;
     if (hasData && !r.readString(data)) return false;
+
+    if (dstVer >= 898) {
+        // 现代 CommandOutput：origin_name 字符串 + uuid + request_id + i64 player_id，
+        // 输出类型名、u32 成功计数、消息（1.26.70+ 带可选 raw_message）、可选 data。
+        if (originName.empty()) originName = "player";
+        static char const* names[] = {"none", "lastoutput", "silent", "alloutput", "dataset"};
+        w.writeString(originName);
+        w.writeBytes(uuid);
+        w.writeString(requestId);
+        w.writeI64(playerId);
+        w.writeString(names[outType]);
+        w.writeU32(success);
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(msgs.size()));
+        for (auto const& m : msgs) {
+            w.writeString(m.id);
+            w.writeBool(m.internal);
+            w.writeUnsignedVarInt(static_cast<std::uint32_t>(m.params.size()));
+            for (auto const& p : m.params) w.writeString(p);
+            if (dstVer >= 2259) {
+                w.writeBool(m.hasRaw);
+                if (m.hasRaw) w.writeString(m.raw);
+            }
+        }
+        w.writeBool(hasData);
+        if (hasData) w.writeString(data);
+        return true;
+    }
 
     // origin_name -> 1.16 CommandOrigin 枚举；玩家来源默认 0。
     std::uint32_t origin = 0;
@@ -1130,7 +1402,7 @@ bool xCommandOutput(Reader& r, Writer& w, int srcVer, int dstVer) {
         w.writeBool(m.internal);
         w.writeString(m.id);
         w.writeUnsignedVarInt(static_cast<std::uint32_t>(m.params.size()));
-        for (auto const& s : m.params) w.writeString(s);
+        for (auto const& p : m.params) w.writeString(p);
     }
     if (outType == 4) w.writeString(data);
     return true;

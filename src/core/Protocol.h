@@ -28,7 +28,9 @@ public:
     bool readBool(bool& out);
     bool readI16(std::int16_t& out);
     bool readU16(std::uint16_t& out);
+    bool readU32(std::uint32_t& out);
     bool readI32(std::int32_t& out);
+    bool readU64(std::uint64_t& out);
     bool readI64(std::int64_t& out);
     bool readFloat(float& out);
 
@@ -57,7 +59,9 @@ public:
     void writeBool(bool value);
     void writeI16(std::int16_t value);
     void writeU16(std::uint16_t value);
+    void writeU32(std::uint32_t value);
     void writeI32(std::int32_t value);
+    void writeU64(std::uint64_t value);
     void writeI64(std::int64_t value);
     void writeFloat(float value);
 
