@@ -8,9 +8,9 @@
 - 随包网关运行库 `gateway_runtime/`（1.3.0）：按客户端实际协议号动态建会话，不再把下游写死 1.16.201 / 422；发布包和 `mods/CVLL/` 一并携带。
 - `AvailableCommandsPacket(76)` 1.26 → 1.16.201（419/422）翻译：flags、权限、枚举表、chained subcommands、suffixes、参数 `value_type` / `enum_type`；未知 `value_type` 降级为 `string`，与 CVStone Python 实现在 422 上输出逐字节一致。
 - `ResourcePacksInfo` 补上 766+（1.21.50 起）的 world_template + texture_packs 新布局，`ResourcePackStack` 在 898+ 只写 resource_packs 段。
-- 核心翻译层的包布局按目标协议补齐（为后续开放 1.17–1.26 客户端做底层准备）：`Text` 685/712/898/924/2259、`Disconnect` 712、`ContainerClose` 685、`Animate` 898/924、`SetEntityMotion` 662、`SetEntityData` 557 properties + 2168 legacy 字节、`MobEffect` 662/818/975、`UpdatePlayerGameType` 671、`NetworkChunkPublisherUpdate` 544、`AddPlayer` 503/534/557/712/776/2225、`CommandOutput` 898/2259；`AddItemEntity` 428+ 按目标版本写 Item 结构（1.16.210+ 不再错用 1.16.100 的 aux 布局）。
+- 核心翻译层的包布局按目标协议补齐（为后续开放 1.17–1.26 客户端做底层准备）：`Text` 685/712/898/924/2259、`Disconnect` 712、`ContainerClose` 685、`Animate` 898/924、`SetEntityMotion` 662、`SetEntityData` 557 properties + 2168 legacy 字节、`MobEffect` 662/818/975、`UpdatePlayerGameType` 671、`NetworkChunkPublisherUpdate` 544、`AddPlayer` 503/534/557/712/776/2225、`CommandOutput` 898/2259；`AvailableCommands` 的参数 value_type 按 422/428/503/527/582/975 六段目标值表重映射；`AddItemEntity` 428+ 按目标版本写 Item 结构（1.16.210+ 不再错用 1.16.100 的 aux 布局）。
 - 1.17–1.26 旧协议（440–2224）现代翻译接入：`BlockStatesModern.inc`（428–776，35 个版本、1320 个方块名，由 CVES 的 `block_states` 生成）、`stateForNameModern` / `fallbackStateModern`、`remapChunkV8Modern`（1.17–1.20 裁到 16 个 section + 256 字节尾巴，1.21+ 保留 24 个 section 与原尾巴），`LevelChunk` / `UpdateBlock` 按目标协议重映射，`BlockSampler` 增加现代采样回调，`Hooks` 接入 `mapBlockStateFor` / `resolveBlockFor`。
-- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`、`testModernPacketLayouts`、`testModernChunkMapping`，当前共 323 项通过。
+- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`、`testModernPacketLayouts`、`testModernChunkMapping`、`testAvailableCommandsModern`，当前共 327 项通过。
 
 ### Changed
 

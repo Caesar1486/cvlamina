@@ -1325,15 +1325,64 @@ bool xAvailableCommands(Reader& r, Writer& w, int srcVer, int dstVer) {
             }
         }
     }
-    auto mapType = [&](std::uint16_t t) -> std::uint16_t {
-        // 源 1.26 value_type -> 1.16.201（422 值表）
+    // 源 1.26 value_type 编号 -> 语义，再按目标协议段落到对应值表（与 CVES commands/available.py 一致）。
+    enum Sem {
+        SInt, SFloat, SValue, SWildcardInt, SOperator, SCommandOperator, STarget, SWildcardTarget,
+        SFilePath, SIntegerRange, SEquipmentSlots, SString, SBlockPosition, SPosition, SMessage,
+        SRawText, SJson, SBlockStates, SCommand, SUnknown
+    };
+    auto semanticOf = [](std::uint16_t t) -> Sem {
         switch (t) {
-            case 1: return 1; case 3: return 2; case 4: return 3; case 5: return 4;
-            case 6: return 5; case 7: return 5; case 8: return 6; case 10: return 6;
-            case 17: return 14; case 23: return 1; case 43: return 29; case 44: return 29;
-            case 52: return 29; case 53: return 37; case 55: return 41; case 58: return 43;
-            case 62: return 46; case 71: return 29; case 75: return 53; default: return 29;
+            case 1: return SInt; case 3: return SFloat; case 4: return SValue; case 5: return SWildcardInt;
+            case 6: return SOperator; case 7: return SCommandOperator; case 8: return STarget;
+            case 10: return SWildcardTarget; case 17: return SFilePath; case 23: return SIntegerRange;
+            case 43: return SEquipmentSlots; case 44: return SString; case 52: return SBlockPosition;
+            case 53: return SPosition; case 55: return SMessage; case 58: return SRawText;
+            case 62: return SJson; case 71: return SBlockStates; case 75: return SCommand;
+            default: return SUnknown;
         }
+    };
+    auto mapType = [&](std::uint16_t t) -> std::uint16_t {
+        Sem sem = semanticOf(t);
+        int group = dstVer < 428 ? 422 : dstVer < 503 ? 428 : dstVer < 527 ? 503
+                  : dstVer < 582 ? 527 : dstVer < 975 ? 582 : 975;
+        auto lookup = [&](Sem x) -> std::uint16_t {
+            switch (x) {
+                case SInt: return 1;
+                case SFloat: return group < 527 ? 2 : 3;
+                case SValue: return group < 527 ? 3 : 4;
+                case SWildcardInt: return group < 527 ? 4 : 5;
+                case SOperator: return group < 527 ? 5 : 6;
+                case SCommandOperator: return group < 527 ? 0 : 7;
+                case STarget: return group == 422 ? 6 : group == 428 ? 6 : group == 503 ? 7 : group == 527 ? 8 : 8;
+                case SWildcardTarget: return group == 503 ? 9 : group == 527 ? 10 : group >= 582 ? 10 : 0;
+                case SFilePath: return group == 422 ? 14 : group == 428 ? 16 : group == 503 ? 16 : group == 527 ? 17 : 17;
+                case SIntegerRange: return group >= 527 ? 23 : 0;
+                case SEquipmentSlots: return group == 527 ? 38 : group == 582 ? 43 : group >= 975 ? 43 : 0;
+                case SString: return group == 422 ? 29 : group == 428 ? 32 : group == 503 ? 38 : group == 527 ? 39 : group == 582 ? 44 : 44;
+                case SBlockPosition: return group == 503 ? 46 : group == 527 ? 47 : group >= 582 ? 52 : 0;
+                case SPosition: return group == 422 ? 37 : group == 428 ? 40 : group == 503 ? 47 : group == 527 ? 48 : group == 582 ? 53 : 53;
+                case SMessage: return group == 422 ? 41 : group == 428 ? 44 : group == 503 ? 50 : group == 527 ? 51 : group == 582 ? 55 : 55;
+                case SRawText: return group == 422 ? 43 : group == 428 ? 46 : group == 503 ? 52 : group == 527 ? 53 : group == 582 ? 58 : 58;
+                case SJson: return group == 422 ? 46 : group == 428 ? 50 : group == 503 ? 56 : group == 527 ? 57 : group == 582 ? 62 : 62;
+                case SBlockStates: return group == 527 ? 67 : group >= 582 ? 71 : 0;
+                case SCommand: return group == 422 ? 53 : group == 428 ? 63 : group == 503 ? 69 : group == 527 ? 70 : group == 582 ? 74 : 75;
+                default: return 0;
+            }
+        };
+        std::uint16_t v = lookup(sem);
+        // CVES 的降级顺序：command_operator->operator、wildcard_target->target、
+        // integer_range->int、equipment_slots/block_states->string；其余查不到直接 string。
+        for (int guard = 0; v == 0 && guard < 3; ++guard) {
+            if (sem == SCommandOperator) sem = SOperator;
+            else if (sem == SWildcardTarget || sem == SWildcardInt) sem = STarget;
+            else if (sem == SIntegerRange) sem = SInt;
+            else if (sem == SEquipmentSlots || sem == SBlockStates) sem = SString;
+            else break;
+            v = lookup(sem);
+        }
+        if (v == 0) v = lookup(SString);
+        return v;
     };
     w.writeUnsignedVarInt(static_cast<std::uint32_t>(cmds.size()));
     for (auto const& c : cmds) {

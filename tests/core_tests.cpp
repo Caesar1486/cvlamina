@@ -860,6 +860,64 @@ void testAvailableCommands422() {
     check(r.eof(), "AvailableCommands 422 byte exact");
 }
 
+
+void testAvailableCommandsModern() {
+    Writer src;
+    src.writeUnsignedVarInt(1); src.writeString("alpha");
+    src.writeUnsignedVarInt(0);
+    src.writeUnsignedVarInt(0);
+    src.writeUnsignedVarInt(1); src.writeString("e");
+    src.writeUnsignedVarInt(1); src.writeI32(0);
+    src.writeUnsignedVarInt(0);
+    src.writeUnsignedVarInt(1);
+    src.writeString("demo"); src.writeString("desc");
+    src.writeU16(0); src.writeString("normal"); src.writeI32(-1);
+    src.writeUnsignedVarInt(0);
+    src.writeUnsignedVarInt(1); src.writeBool(false);
+    src.writeUnsignedVarInt(2);
+    src.writeString("who"); src.writeU16(8); src.writeU16(0x10); src.writeBool(false); src.writeByte(0);
+    src.writeString("extra"); src.writeU16(56); src.writeU16(0x10); src.writeBool(true); src.writeByte(0);
+    src.writeUnsignedVarInt(0);
+    src.writeUnsignedVarInt(0);
+
+    struct Case { int dst; std::uint16_t target; std::uint16_t unknownAsString; };
+    for (Case c : {Case{428, 6, 32}, Case{503, 7, 38}, Case{582, 8, 44}, Case{1001, 8, 44}}) {
+        TranslateCtx ctx;
+        auto out = translatePacket("AvailableCommandsPacket", src.bytes(), 2259, c.dst, ctx);
+        bool ok = out.has_value();
+        if (out) {
+            Reader r(*out);
+            std::uint32_t u = 0; std::string str; std::uint8_t b8 = 0; std::uint16_t u16 = 0; std::int32_t i32 = 0;
+            bool b = false;
+            ok &= r.readUnsignedVarInt(u) && u == 1 && r.readString(str) && str == "alpha";
+            if (c.dst >= 594) ok &= r.readUnsignedVarInt(u) && u == 0;
+            ok &= r.readUnsignedVarInt(u) && u == 0;
+            ok &= r.readUnsignedVarInt(u) && u == 1 && r.readString(str) && str == "e";
+            if (c.dst >= 898) ok &= r.readUnsignedVarInt(u) && u == 1 && r.readI32(i32) && i32 == 0;
+            else ok &= r.readUnsignedVarInt(u) && u == 1 && r.readByte(b8) && b8 == 0;
+            if (c.dst >= 594) ok &= r.readUnsignedVarInt(u) && u == 0;
+            ok &= r.readUnsignedVarInt(u) && u == 1 && r.readString(str) && str == "demo" &&
+                  r.readString(str) && str == "desc";
+            if (c.dst >= 448) ok &= r.readU16(u16) && u16 == 0;
+            else ok &= r.readByte(b8) && b8 == 0;
+            if (c.dst >= 898) ok &= r.readString(str) && str == "normal";
+            else ok &= r.readByte(b8) && b8 == 0;
+            ok &= r.readI32(i32) && i32 == -1;
+            if (c.dst >= 594) ok &= r.readUnsignedVarInt(u) && u == 0;
+            ok &= r.readUnsignedVarInt(u) && u == 1;
+            if (c.dst >= 594) ok &= r.readBool(b) && !b;
+            ok &= r.readUnsignedVarInt(u) && u == 2;
+            ok &= r.readString(str) && str == "who" && r.readU16(u16) && u16 == c.target &&
+                  r.readU16(u16) && u16 == 0x10 && r.readBool(b) && !b && r.readByte(b8) && b8 == 0;
+            ok &= r.readString(str) && str == "extra" && r.readU16(u16) && u16 == c.unknownAsString &&
+                  r.readU16(u16) && u16 == 0x10 && r.readBool(b) && b && r.readByte(b8) && b8 == 0;
+            ok &= r.readUnsignedVarInt(u) && u == 0 && r.readUnsignedVarInt(u) && u == 0 && r.eof();
+        }
+        if (!ok) std::fprintf(stderr, "cmd dst %d fail\n", c.dst);
+        check(ok, "AvailableCommands modern target value table");
+    }
+}
+
 void testCommandOutput419() {
     Writer src;
     src.writeString("player");
@@ -1305,6 +1363,7 @@ int main() {
     testModernChunkMapping();
     testProtocol2259Prep();
     testAvailableCommands422();
+    testAvailableCommandsModern();
     testCommandOutput419();
     testStartGameModernVersions();
     testPackBuildersByVersion();
