@@ -59,6 +59,8 @@ void loadConfig(std::filesystem::path const& path) {
     cfg.upstreamPort = findInt(text, "upstream_port", cur.upstreamPort);
     cfg.enabled = findBool(text, "enabled", cur.enabled);
     cfg.gatewayAutoLaunch = findBool(text, "gateway_auto_launch", cur.gatewayAutoLaunch);
+    // 旧版默认配置只放到 431（1.16.220），升级后自动放开到 1.26 以前的全部旧协议。
+    if (cfg.minProtocol == 419 && cfg.maxProtocol == 431) cfg.maxProtocol = 2224;
     cvll::setConfig(cfg);
 }
 
@@ -82,7 +84,7 @@ bool CVLLMod::load() {
         out << "{\n"
             << "  \"enabled\": true,\n"
             << "  \"min_protocol\": 419,\n"
-            << "  \"max_protocol\": 431,\n"
+            << "  \"max_protocol\": 2224,\n"
             << "  \"gateway_auto_launch\": true,\n"
             << "  \"gateway_listen_port\": 19140,\n"
             << "  \"upstream_port\": 0\n"

@@ -40,22 +40,36 @@ std::vector<std::uint32_t> firstPositions(std::span<const std::uint8_t> body,
 
 } // namespace
 
-bool remapChunkV8To116(std::span<const std::uint8_t>                                data,
-                       std::function<std::uint32_t(std::uint32_t)> const&           ridToState,
-                       std::vector<std::uint8_t>&                                   out,
-                       BlockResolver const*                                         resolver) {
+namespace {
+
+bool remapChunkV8Impl(std::span<const std::uint8_t>                                data,
+                      std::function<std::uint32_t(std::uint32_t)> const&           ridToState,
+                      std::uint32_t                                                unknownSentinel,
+                      std::uint32_t                                                fallbackState,
+                      std::vector<std::uint8_t>&                                   out,
+                      BlockResolver const*                                         resolver,
+                      bool                                                         pre118,
+                      bool                                                         truncateTail256,
+                      bool                                                         keepTailAsIs,
+                      bool                                                         forceV8) {
     out.clear();
     Reader r(data);
     std::uint8_t count = 0;
     if (!r.readByte(count)) return false;
-    out.push_back(count);
+    std::size_t countPos = out.size();
+    out.push_back(0);
+    std::uint8_t emitted = 0;
 
     for (std::uint8_t s = 0; s < count; ++s) {
         std::uint8_t version = 0, layers = 0;
         if (!r.readByte(version) || !r.readByte(layers)) return false;
         if (version != 8 && version != 9) return false;
-        out.push_back(version == 9 ? 8 : version);
-        out.push_back(layers);
+
+        std::vector<std::uint8_t> sec;
+        std::uint8_t outVersion = forceV8 || (pre118 && version == 9) ? 8 : version;
+        if (pre118 && version == 8) outVersion = 8;
+        sec.push_back(outVersion);
+        sec.push_back(layers);
 
         for (std::uint8_t l = 0; l < layers; ++l) {
             std::uint8_t header = 0, bits = 0;
@@ -81,44 +95,85 @@ bool remapChunkV8To116(std::span<const std::uint8_t>                            
             std::span<const std::uint8_t> body;
             if (!r.readSpan(static_cast<std::size_t>(words) * 4, body)) return false;
 
-            out.push_back(header);
-            out.push_back(bits);
+            sec.push_back(header);
+            sec.push_back(bits);
             if (runtime) {
                 std::vector<std::uint32_t> firstPos;
                 if (resolver && multi) firstPos = firstPositions(body, bits, palette.size());
                 for (std::size_t pi = 0; pi < palette.size(); ++pi) {
                     std::uint32_t rid   = static_cast<std::uint32_t>(palette[pi]);
                     std::uint32_t state = ridToState(rid);
-                    if (state == kState116Fallback && resolver) {
+                    if (state == unknownSentinel && resolver) {
                         std::uint32_t pos = multi && pi < firstPos.size() ? firstPos[pi] : 0;
                         std::uint32_t lx = pos >> 8, lz = (pos >> 4) & 0x0F, ly = pos & 0x0F;
                         std::uint32_t resolved = 0;
                         if ((*resolver)(rid, s, lx, ly, lz, resolved)) state = resolved;
                     }
+                    if (state == unknownSentinel) state = fallbackState;
                     palette[pi] = static_cast<std::int32_t>(state);
                 }
             }
             if (multi) {
                 Writer w;
                 w.writeUnsignedVarInt(static_cast<std::uint32_t>(palette.size()));
-                out.insert(out.end(), w.bytes().begin(), w.bytes().end());
+                sec.insert(sec.end(), w.bytes().begin(), w.bytes().end());
             }
-            for (auto v : palette) appendI32Le(out, static_cast<std::uint32_t>(v));
+            for (auto v : palette) appendI32Le(sec, static_cast<std::uint32_t>(v));
 
             Writer w;
             w.writeUnsignedVarInt(words);
-            out.insert(out.end(), w.bytes().begin(), w.bytes().end());
-            out.insert(out.end(), body.begin(), body.end());
+            sec.insert(sec.end(), w.bytes().begin(), w.bytes().end());
+            sec.insert(sec.end(), body.begin(), body.end());
         }
-    }
 
-    // 1.16 只认 256 字节生物群系
-    std::size_t tailLen = r.remaining() < 256 ? r.remaining() : 256;
-    std::span<const std::uint8_t> tail;
-    if (!r.readSpan(tailLen, tail)) return false;
-    out.insert(out.end(), tail.begin(), tail.end());
-    for (std::size_t i = tailLen; i < 256; ++i) out.push_back(0);
+        if (pre118) {
+            if (s < 4 || s >= 20) continue;
+            ++emitted;
+        } else {
+            ++emitted;
+        }
+        out.insert(out.end(), sec.begin(), sec.end());
+    }
+    out[countPos] = pre118 ? emitted : count;
+
+    if (truncateTail256) {
+        std::size_t tailLen = r.remaining() < 256 ? r.remaining() : 256;
+        std::span<const std::uint8_t> tail;
+        if (!r.readSpan(tailLen, tail)) return false;
+        out.insert(out.end(), tail.begin(), tail.end());
+        for (std::size_t i = tailLen; i < 256; ++i) out.push_back(0);
+    } else if (keepTailAsIs) {
+        std::span<const std::uint8_t> tail;
+        if (!r.readSpan(r.remaining(), tail)) return false;
+        out.insert(out.end(), tail.begin(), tail.end());
+    } else {
+        std::size_t tailLen = r.remaining() < 256 ? r.remaining() : 256;
+        std::span<const std::uint8_t> tail;
+        if (!r.readSpan(tailLen, tail)) return false;
+        out.insert(out.end(), tail.begin(), tail.end());
+        for (std::size_t i = tailLen; i < 256; ++i) out.push_back(0);
+    }
     return true;
+}
+
+} // namespace
+
+bool remapChunkV8To116(std::span<const std::uint8_t>                                data,
+                       std::function<std::uint32_t(std::uint32_t)> const&           ridToState,
+                       std::vector<std::uint8_t>&                                   out,
+                       BlockResolver const*                                         resolver) {
+    return remapChunkV8Impl(data, ridToState, kState116Fallback, kState116Fallback, out, resolver,
+                            false, true, false, true);
+}
+
+bool remapChunkV8Modern(std::span<const std::uint8_t>              data,
+                        std::function<std::uint32_t(std::uint32_t)> const& ridToState,
+                        std::uint32_t                               fallbackState,
+                        std::vector<std::uint8_t>&                  out,
+                        BlockResolver const*                        resolver,
+                        bool                                        pre118) {
+    return remapChunkV8Impl(data, ridToState, kUnknownState, fallbackState, out, resolver,
+                            pre118, pre118, !pre118, pre118);
 }
 
 bool validV8States116(std::span<const std::uint8_t> data, std::function<bool(std::uint32_t)> const& isKnown) {

@@ -83,6 +83,18 @@ bool translateForSession(std::string const& key, ::Packet const& packet, std::ve
         auto legacy = legacyIdForRuntimeId(nid);
         return legacy == core::kUnknownLegacy ? 0u : legacy;
     };
+    ctx.mapBlockStateFor = [](int ver, std::uint32_t rid) { return modernStateForRuntimeId(rid, ver); };
+    ctx.resolveBlockFor  = [](int ver,
+                              std::uint32_t rid,
+                              std::int32_t  cx,
+                              std::int32_t  cz,
+                              std::uint32_t section,
+                              std::uint32_t lx,
+                              std::uint32_t ly,
+                              std::uint32_t lz,
+                              std::uint32_t& stateOut) {
+        return resolveChunkBlockModern(rid, cx, cz, section, lx, ly, lz, ver, stateOut);
+    };
     if (auto level = ll::service::getLevel()) {
         ctx.startGame.tick = static_cast<std::int64_t>(level->getCurrentTick().tickID);
     }

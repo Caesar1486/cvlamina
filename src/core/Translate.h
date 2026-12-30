@@ -36,6 +36,18 @@ struct TranslateCtx {
                        std::uint32_t ly,
                        std::uint32_t lz,
                        std::uint32_t& stateOut)> resolveBlock;
+
+    // 440–817 现代目标：按目标协议查 state id；返回 kUnknownState 时交给 resolveBlockFor 采样后重查。
+    std::function<std::uint32_t(int dstVer, std::uint32_t rid)> mapBlockStateFor;
+    std::function<bool(int dstVer,
+                       std::uint32_t rid,
+                       std::int32_t  chunkX,
+                       std::int32_t  chunkZ,
+                       std::uint32_t section,
+                       std::uint32_t lx,
+                       std::uint32_t ly,
+                       std::uint32_t lz,
+                       std::uint32_t& stateOut)> resolveBlockFor;
 };
 
 [[nodiscard]] std::optional<std::vector<std::uint8_t>> translatePacket(std::string_view        name,

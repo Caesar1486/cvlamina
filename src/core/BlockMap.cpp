@@ -9,6 +9,7 @@ namespace {
 
 #include "core/BlockIds116.inc"
 #include "core/LegacyIds.inc"
+#include "core/BlockStatesModern.inc"
 
 struct Alias {
     char const* from;
@@ -87,6 +88,53 @@ bool isKnownState116(std::uint32_t state) {
     for (std::size_t i = 0; i < kBlockCount; ++i)
         if (kBlockIds116[i].id == state) return true;
     return false;
+}
+
+namespace {
+
+int modernTableIndex(int protocol) {
+    int found = -1;
+    for (std::size_t i = 0; i < kVersionCount; ++i)
+        if (kVersions[i] <= protocol) found = static_cast<int>(i);
+    return found;
+}
+
+std::uint32_t modernLookupRaw(int idx, std::string const& key) {
+    auto it = std::lower_bound(kNames, kNames + kNameCount, key,
+                               [](char const* row, std::string const& k) { return std::string_view(row) < k; });
+    if (it == kNames + kNameCount || key != *it) return kUnknownState;
+    auto const pos = static_cast<std::size_t>(it - kNames);
+    return kTables[idx][pos];
+}
+
+std::string normalisedName(std::string_view name) {
+    auto pos = name.rfind(':');
+    if (pos != std::string_view::npos) name = name.substr(pos + 1);
+    std::string key;
+    key.reserve(name.size());
+    for (char c : name) key.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    return key;
+}
+
+} // namespace
+
+std::uint32_t stateForNameModern(int protocol, std::string_view name) {
+    int idx = modernTableIndex(protocol);
+    if (idx < 0) return kUnknownState;
+    std::string key = normalisedName(name);
+    auto state = modernLookupRaw(idx, key);
+    if (state != kUnknownState) return state;
+    for (auto const& a : kAlias)
+        if (key == a.from) return modernLookupRaw(idx, a.to);
+    return kUnknownState;
+}
+
+std::uint32_t fallbackStateModern(int protocol) {
+    for (char const* n : {"stone", "deepslate", "cobblestone"}) {
+        auto s = stateForNameModern(protocol, n);
+        if (s != kUnknownState) return s;
+    }
+    return 0;
 }
 
 } // namespace cvll::core

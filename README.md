@@ -1,6 +1,6 @@
 # CVLL
 
-CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.100–1.16.220（协议 419–431）客户端。旧客户端连 19140，1.26 客户端直连 19132。MOD 按登录时记下的会话协议号选择目标版本布局，不再把所有旧客户端都按 419 处理。
+CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 1.16.100 到 1.26.60 之前的旧协议（419–2224）客户端翻译到当前服务端。旧客户端连 19140，1.26.60 客户端直连 19132。MOD 按登录时记下的会话协议号选择目标版本布局、方块状态表和区块重编码方式。
 
 核心翻译层已兼容 1.26.70 / 1.26.71（协议 2259）新增字段：Text 参数组 queue、PlaySound 完整附加字段与 Attach Options、AddPlayer 骑乘方块附加块、NetworkSettings SCTP 字节。当前构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60，等 LeviLamina 上游发布 1.26.70+ 对应版本后再切换服务端目标协议。
 
@@ -10,7 +10,7 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支�
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-1.16.100–1.16.220 clients connect to port 19140, served by the gateway runtime bundled with the mod (or [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway) as fallback). 1.26 clients keep using 19132 directly. The mod translates 2225 → 419–431 packets according to the session's protocol, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
+Clients from 1.16.100 up to the previous 1.26 release (protocol 419–2224) connect to port 19140 through the gateway runtime bundled with the mod; native 1.26.60 clients keep using 19132 directly. The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -24,18 +24,19 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支�
 | --- | --- | --- |
 | 1.26.60 | 2225 | 服务端原生，直连 19132，不翻译 |
 | 1.26.71 / 1.26.70 | 2259 | 核心翻译层已兼容 2259 字段；实际运行待 LeviLamina 支持 BDS 1.26.70+ |
-| 1.16.220 | 431 | 核心单测通过（StartGame modern、资源包、LevelChunk 按 1.16 重编码）；未真机验收 |
+| 1.17–1.26.52 及之前 | 440–2224 | 核心翻译层已接入：现代包布局、35 个版本的方块状态表（428–776）与 v8 区块重编码；未真机验收 |
+| 1.16.220 | 431 | 核心单测通过（按 431 状态表重编码、StartGame modern、资源包）；未真机验收 |
 | 1.16.210 | 428 | 核心单测通过（同 431）；未真机验收 |
 | 1.16.201 | 422 | 登录、StartGame 419、资源包、地形 v8、文本 / 玩家 / 实体 / 掉落物、NetworkSettings、经网关挖掘；未真机验收 |
 | 1.16.100 | 419 | 和 422 共用 StartGame 419；核心单测通过 |
 
-MOD 只接管 `min_protocol`–`max_protocol` 区间（默认 419–431）内的客户端，区间外不动；同一服务端可同时接入上述 1.16 各协议版本。1.17 及以上的旧客户端还没做完整的地形/包翻译，不在当前支持范围。
+MOD 接管 `min_protocol`–`max_protocol`（默认 419–2224，即 1.16.100 到 1.26.60 之前的全部旧协议）内的客户端，原生 2225 客户端不经过翻译。1.16 旧配置里写死的 `max_protocol: 431` 载入时会自动升到 2224；手动改成其它值时按配置为准。
 
 ## 工作方式
 
 ```
-1.16.100–1.16.220 客户端 ──19140──> 内置网关（按客户端协议动态建会话） ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
-1.26 客户端 ─────────────────────────────── 19132 ───────────────────────────> 同上
+419–2224 旧客户端 ──19140──> 内置网关（按客户端协议动态建会话） ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
+1.26.60 原生客户端 ───────────────────────── 19132 ───────────────────────────> 同上
 ```
 
 - 网关运行库随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
@@ -130,9 +131,9 @@ lip install github.com/Caesar1486/cvll
 - 旧客户端必须经网关 19140：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
 - 1.16 → 1.26 的上行包由网关处理。
 - 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
-- 支持范围是 1.16.100–1.16.220（协议 419–431）；1.17–1.26 的旧客户端还没做完整地形/包翻译。
-- 1.16.210 / 1.16.220 的 LevelChunk 仍用 1.16.201 的方块状态表（554 条）重编码，新版本新增方块状态会回退；StartGame / 资源包布局按 428 / 431 单独生成。
-- 1.16 全线的真机或模拟客户端进服实测还没做，目前只有 Linux 核心单测（318 项通过）和 Windows CI 构建。
+- 支持范围是 419–2224（1.16.100 到 1.26.60 之前的全部旧协议），原生 2225 直通。
+- 428 以上按目标协议取最近的 `BlockStatesModern.inc` 状态表（428–776，35 个版本、1320 个方块名）；1.17–1.20 的区块裁到 16 个子区块并补 256 字节尾巴，1.21+ 保留 24 个子区块原尾巴；818 以上区块和方块状态原样直通。
+- 全版本真机或模拟客户端进服实测还没做，目前只有 Linux 核心单测（323 项通过）和 Windows CI 构建。
 
 ## 从源码构建
 
@@ -174,8 +175,9 @@ cvll/
     core/
       Protocol.h/.cpp        字节读写原语（varint / varlong / zigzag / 字符串 / blockpos）
       StartGame.h/.cpp       读 1.26 StartGame 头部、合成 419 StartGame
-      Translate.h/.cpp       1.26 → 1.16 包翻译
-      BlockMap.h/.cpp        1.16 方块状态表（554 条）
+      Translate.h/.cpp       1.26 → 目标协议包翻译
+      BlockMap.h/.cpp        1.16 方块状态表（554 条）+ 现代版本状态表
+      BlockStatesModern.inc  428–776 方块状态表（生成文件）
       BlockIds116.inc        状态表数据
       LegacyIds.inc          方块名 → 1.16 数字 ID（547 条）
       Subchunk.h/.cpp        v9 / v8 子区块 → 1.16 v8

@@ -22,4 +22,9 @@ inline constexpr std::uint32_t kUnknownLegacy   = 0xFFFFFFFFu;
 [[nodiscard]] std::uint32_t legacyIdForName(std::string_view name);
 [[nodiscard]] bool          isKnownState116(std::uint32_t state);
 
+// 428–817 现代协议：方块名 -> 该版本默认 state id；无表或查不到返回 kUnknownState。
+inline constexpr std::uint32_t kUnknownState = 0xFFFFFFFFu;
+[[nodiscard]] std::uint32_t stateForNameModern(int protocol, std::string_view name);
+[[nodiscard]] std::uint32_t fallbackStateModern(int protocol);
+
 } // namespace cvll::core

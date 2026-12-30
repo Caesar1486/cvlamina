@@ -26,4 +26,18 @@ bool resolveChunkBlock(std::uint32_t rid,
                        std::uint32_t lz,
                        std::uint32_t& stateOut);
 
+// 现代目标（440–817）：已知名字时按目标协议查 state id，未知返回 core::kUnknownState
+[[nodiscard]] std::uint32_t modernStateForRuntimeId(std::uint32_t rid, int dstVer);
+
+// 现代目标采样：样本名字 -> 目标协议 state id
+bool resolveChunkBlockModern(std::uint32_t rid,
+                             std::int32_t  chunkX,
+                             std::int32_t  chunkZ,
+                             std::uint32_t section,
+                             std::uint32_t lx,
+                             std::uint32_t ly,
+                             std::uint32_t lz,
+                             int           dstVer,
+                             std::uint32_t& stateOut);
+
 } // namespace cvll

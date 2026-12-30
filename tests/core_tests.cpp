@@ -563,6 +563,135 @@ void testBlockMapAndChunk() {
     }
 }
 
+
+void testModernChunkMapping() {
+    std::vector<std::uint8_t> sub;
+    sub.push_back(24);
+    for (int i = 0; i < 24; ++i) {
+        sub.push_back(9);
+        sub.push_back(1);
+        sub.push_back(1);
+        sub.push_back(0);
+        std::int32_t rid = (i == 5) ? 102 : 101;
+        for (int b = 0; b < 4; ++b) sub.push_back(static_cast<std::uint8_t>((rid >> (8 * b)) & 0xFF));
+        sub.push_back(0);
+    }
+    for (auto b : {0x7F, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}) sub.push_back(b);
+
+    Writer src;
+    src.writeVarInt(3);
+    src.writeVarInt(-2);
+    src.writeVarInt(0);
+    src.writeUnsignedVarInt(24);
+    src.writeBool(false);
+    src.writeBool(false);
+    src.writeUnsignedVarInt(0);
+    src.writeUnsignedVarInt(static_cast<std::uint32_t>(sub.size()));
+    src.writeBytes(sub);
+    src.writeBool(false);
+
+    auto makeCtx = [](int expectVer, std::uint32_t* seenSection) {
+        TranslateCtx c;
+        c.mapBlockStateFor = [](int, std::uint32_t rid) -> std::uint32_t {
+            if (rid == 101) return 1234;
+            return kUnknownState;
+        };
+        c.resolveBlockFor = [expectVer, seenSection](int ver, std::uint32_t rid, std::int32_t cx, std::int32_t cz,
+                                                     std::uint32_t section, std::uint32_t, std::uint32_t,
+                                                     std::uint32_t, std::uint32_t& out) {
+            if (ver == expectVer && rid == 102 && cx == 3 && cz == -2 && section == 5) {
+                if (seenSection) *seenSection = section;
+                out = 7777;
+                return true;
+            }
+            return false;
+        };
+        return c;
+    };
+
+    auto readSection = [](Reader& d, std::uint8_t& ver, std::uint8_t& layers, std::uint8_t& header,
+                          std::uint8_t& bits, std::int32_t& pal, std::uint32_t& words) {
+        return d.readByte(ver) && d.readByte(layers) && d.readByte(header) && d.readByte(bits) &&
+               d.readI32(pal) && d.readUnsignedVarInt(words);
+    };
+
+    {
+        std::uint32_t seen = 99;
+        auto ctx = makeCtx(448, &seen);
+        auto out = translatePacket("LevelChunkPacket", src.bytes(), kSrcVer, 448, ctx);
+        check(out.has_value(), "modern chunk 448 translated");
+        if (out) {
+            Reader r(*out);
+            std::int32_t x = 0, z = 0;
+            std::uint32_t subn = 0, len = 0;
+            bool caching = true;
+            bool ok = r.readVarInt(x) && x == 3 && r.readVarInt(z) && z == -2;
+            ok &= r.readUnsignedVarInt(subn) && subn == 16;
+            ok &= r.readBool(caching) && r.readUnsignedVarInt(len);
+            std::span<const std::uint8_t> data;
+            ok &= r.readSpan(len, data);
+            Reader d(data);
+            std::uint8_t count = 0;
+            ok &= d.readByte(count) && count == 16;
+            std::uint8_t ver = 0, layers = 0, header = 0, bits = 0;
+            std::int32_t pal = 0;
+            std::uint32_t words = 1;
+            ok &= readSection(d, ver, layers, header, bits, pal, words);
+            ok &= ver == 8 && layers == 1 && header == 1 && bits == 0 && pal == 1234 && words == 0;
+            // source 第 5 块(rID 102) 落在输出第 1 个 section
+            ok &= readSection(d, ver, layers, header, bits, pal, words) && pal == 7777;
+            for (int i = 0; i < 13; ++i) {
+                std::uint8_t v = 0, l = 0, h = 0, b = 0;
+                std::int32_t pv = 0;
+                std::uint32_t w = 1;
+                ok &= readSection(d, v, l, h, b, pv, w) && pv == 1234 && w == 0;
+            }
+            ok &= readSection(d, ver, layers, header, bits, pal, words) && pal == 1234;
+            std::span<const std::uint8_t> tail;
+            ok &= d.readSpan(256, tail) && tail[0] == 0x7F && tail[1] == 0x11 && tail[10] == 0;
+            ok &= d.eof();
+            check(ok && seen == 5, "modern chunk 448 trimmed to 16 sections / fallback resolved / tail 256");
+        }
+    }
+
+    {
+        auto ctx = makeCtx(503, nullptr);
+        auto out = translatePacket("LevelChunkPacket", src.bytes(), kSrcVer, 503, ctx);
+        check(out.has_value(), "modern chunk 503 translated");
+        if (out) {
+            Reader r(*out);
+            std::int32_t x = 0, z = 0;
+            std::uint32_t subn = 0, len = 0;
+            bool caching = true;
+            bool ok = r.readVarInt(x) && r.readVarInt(z) && r.readUnsignedVarInt(subn) && subn == 24;
+            ok &= r.readBool(caching) && r.readUnsignedVarInt(len);
+            std::span<const std::uint8_t> data;
+            ok &= r.readSpan(len, data);
+            Reader d(data);
+            std::uint8_t count = 0;
+            ok &= d.readByte(count) && count == 24;
+            for (int i = 0; i < 24; ++i) {
+                std::uint8_t ver = 0, layers = 0, header = 0, bits = 0;
+                std::int32_t pal = 0;
+                std::uint32_t words = 1;
+                ok &= readSection(d, ver, layers, header, bits, pal, words);
+                std::int32_t expect = i == 5 ? 7777 : 1234;
+                ok &= ver == 9 && layers == 1 && header == 1 && bits == 0 && pal == expect && words == 0;
+            }
+            std::span<const std::uint8_t> tail;
+            ok &= d.readSpan(10, tail) && tail[0] == 0x7F && tail[9] == 0x99;
+            ok &= d.eof();
+            check(ok, "modern chunk 503 keeps 24 v9 sections / mapped states / raw tail");
+        }
+    }
+
+    {
+        TranslateCtx ctx;
+        auto out = translatePacket("LevelChunkPacket", src.bytes(), kSrcVer, 2225, ctx);
+        check(out.has_value(), "chunk 2225 passthrough");
+    }
+}
+
 void testProtocol2259Prep() {
     TranslateCtx ctx;
     ctx.startGame.spawn = {0, 64, 0};
@@ -1173,6 +1302,7 @@ int main() {
     testBlockPosVersions();
     testTranslateLoginChain();
     testBlockMapAndChunk();
+    testModernChunkMapping();
     testProtocol2259Prep();
     testAvailableCommands422();
     testCommandOutput419();

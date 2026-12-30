@@ -102,4 +102,56 @@ bool resolveChunkBlock(std::uint32_t rid,
     return false;
 }
 
+std::uint32_t modernStateForRuntimeId(std::uint32_t rid, int dstVer) {
+    std::string name;
+    {
+        std::lock_guard lock(gMutex);
+        auto            it = gNames.find(rid);
+        if (it == gNames.end()) return core::kUnknownState;
+        name = it->second;
+    }
+    return core::stateForNameModern(dstVer, name);
+}
+
+bool resolveChunkBlockModern(std::uint32_t rid,
+                             std::int32_t  chunkX,
+                             std::int32_t  chunkZ,
+                             std::uint32_t section,
+                             std::uint32_t lx,
+                             std::uint32_t ly,
+                             std::uint32_t lz,
+                             int           dstVer,
+                             std::uint32_t& stateOut) {
+    {
+        std::lock_guard lock(gMutex);
+        if (auto it = gNames.find(rid); it != gNames.end()) {
+            auto state = core::stateForNameModern(dstVer, it->second);
+            if (state != core::kUnknownState) {
+                stateOut = state;
+                return true;
+            }
+        }
+    }
+
+    int wx = chunkX * 16 + static_cast<int>(lx);
+    int wz = chunkZ * 16 + static_cast<int>(lz);
+    for (int base : {-64, 0}) {
+        int wy = base + static_cast<int>(section) * 16 + static_cast<int>(ly);
+        std::uint32_t sampledRid = 0;
+        std::string   name;
+        if (!sampleBlock(0, wx, wy, wz, sampledRid, name)) continue;
+        if (sampledRid != rid) continue;
+        auto state = core::stateForNameModern(dstVer, name);
+        if (state == core::kUnknownState) state = core::fallbackStateModern(dstVer);
+        {
+            std::lock_guard lock(gMutex);
+            gNames[rid] = name;
+            gStates[rid] = core::state116ForName(name);
+        }
+        stateOut = state;
+        return true;
+    }
+    return false;
+}
+
 } // namespace cvll

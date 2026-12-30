@@ -651,7 +651,13 @@ bool xUpdateBlock(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx con
     if (!readBlockPos(r, srcVer, pos) || !r.readUnsignedVarInt(block) || !r.readUnsignedVarInt(flags) ||
         !r.readUnsignedVarInt(layer))
         return false;
-    if (dstVer < 431 && ctx.mapBlockState) block = ctx.mapBlockState(block);
+    if (dstVer >= 428 && dstVer < 818) {
+        std::uint32_t state = ctx.mapBlockStateFor ? ctx.mapBlockStateFor(dstVer, block) : kUnknownState;
+        if (state == kUnknownState) state = fallbackStateModern(dstVer);
+        block = state;
+    } else if (dstVer < 428 && ctx.mapBlockState) {
+        block = ctx.mapBlockState(block);
+    }
     w.writeBlockPos(dstVer, pos);
     w.writeUnsignedVarInt(block);
     w.writeUnsignedVarInt(flags);
@@ -1107,7 +1113,7 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
 
     std::vector<std::uint8_t> mapped;
     bool remapped = false;
-    if (dstVer >= 419 && dstVer < 440 && ctx.mapBlockState) {
+    if (dstVer >= 419 && dstVer < 428 && ctx.mapBlockState) {
         BlockResolver        resolver;
         BlockResolver const* resolverPtr = nullptr;
         if (ctx.resolveBlock) {
@@ -1121,7 +1127,29 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
             remapped = true;
         else
             mapped.clear();
-    } else if (dstVer >= 475) {
+    } else if (dstVer >= 428 && dstVer < 818) {
+        // 1.17–1.21.90：调色板换成目标协议 state id；1.18 以前裁负层、只留 256 字节生物群系。
+        BlockResolver        resolver;
+        BlockResolver const* resolverPtr = nullptr;
+        if (ctx.resolveBlockFor) {
+            resolver = [&ctx, dstVer, x, z](std::uint32_t rid, std::uint32_t section, std::uint32_t lx,
+                                            std::uint32_t ly, std::uint32_t lz, std::uint32_t& stateOut) {
+                return ctx.resolveBlockFor(dstVer, rid, x, z, section, lx, ly, lz, stateOut);
+            };
+            resolverPtr = &resolver;
+        }
+        std::function<std::uint32_t(std::uint32_t)> stateFn = [&ctx, dstVer](std::uint32_t rid) {
+            return ctx.mapBlockStateFor ? ctx.mapBlockStateFor(dstVer, rid) : kUnknownState;
+        };
+        bool pre118 = dstVer < 475;
+        if (!pre118) {
+            // CVES 在 475+ 以后不裁 subsection，但 1.18–1.21.90 的方块 state id 仍要按版本换。
+            remapped = remapChunkV8Modern(data, stateFn, fallbackStateModern(dstVer), mapped, resolverPtr, false);
+        } else {
+            remapped = remapChunkV8Modern(data, stateFn, fallbackStateModern(dstVer), mapped, resolverPtr, true);
+        }
+        if (!remapped) mapped.clear();
+    } else if (dstVer >= 818) {
         mapped.assign(data.begin(), data.end());
         remapped = true;
     }
@@ -1130,7 +1158,7 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
     w.writeVarInt(x);
     w.writeVarInt(z);
     if (dstVer >= 649) w.writeVarInt(dim);
-    w.writeUnsignedVarInt(subchunks);
+    w.writeUnsignedVarInt(dstVer >= 428 && dstVer < 475 ? 16u : subchunks);
     if (dstVer >= 2168) {
         w.writeBool(hasLimit);
         if (hasLimit) w.writeVarInt(limit);
