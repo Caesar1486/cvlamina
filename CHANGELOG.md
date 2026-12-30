@@ -7,7 +7,8 @@
 - 1.16.100–1.16.220（协议 419 / 422 / 428 / 431）多版本客户端支持：按会话协议号动态选择目标布局；新增 `buildStartGameModern`（428–2259 字段逐版本写出）、`ResourcePacksInfo` / `ResourcePackStack` 按目标协议生成、LevelChunk 对 428 / 431 也走 v8 重编码。
 - 随包网关运行库 `gateway_runtime/`（1.3.0）：按客户端实际协议号动态建会话，不再把下游写死 1.16.201 / 422；发布包和 `mods/CVLL/` 一并携带。
 - `AvailableCommandsPacket(76)` 1.26 → 1.16.201（419/422）翻译：flags、权限、枚举表、chained subcommands、suffixes、参数 `value_type` / `enum_type`；未知 `value_type` 降级为 `string`，与 CVStone Python 实现在 422 上输出逐字节一致。
-- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`，当前共 261 项通过。
+- `ResourcePacksInfo` 补上 766+（1.21.50 起）的 world_template + texture_packs 新布局，`ResourcePackStack` 在 898+ 只写 resource_packs 段。
+- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`，当前共 282 项通过。
 
 ### Changed
 

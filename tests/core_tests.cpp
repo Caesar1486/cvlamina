@@ -893,6 +893,33 @@ void testPackBuildersByVersion() {
     check(clientVersionForProtocol(422) == "1.16.201", "protocol 422 label");
     check(clientVersionForProtocol(428) == "1.16.210", "protocol 428 label");
     check(clientVersionForProtocol(431) == "1.16.220", "protocol 431 label");
+
+    for (int ver : {766, 776, 818, 898, 924, 2259}) {
+        TranslateCtx ctx;
+        auto info = translatePacket("ResourcePacksInfoPacket", {}, 2259, ver, ctx);
+        check(info.has_value() && info->size() == (ver >= 818 ? 23u : 22u), "packs info modern layout size");
+        if (info) {
+            Reader r(*info);
+            bool must = true, addons = true, scripts = true, vibr = true;
+            std::vector<std::uint8_t> uuid; std::string wver; std::int16_t count = -1;
+            bool ok = r.readBool(must) && r.readBool(addons) && r.readBool(scripts);
+            if (ver >= 818) ok = ok && r.readBool(vibr);
+            ok = ok && r.readBytes(16, uuid) && r.readString(wver) && r.readI16(count);
+            bool zero = uuid.size() == 16;
+            for (auto b : uuid) if (b != 0) zero = false;
+            check(ok && r.eof() && !must && !addons && !scripts && (ver < 818 || !vibr) && zero && wver.empty() && count == 0,
+                  "packs info modern layout decode");
+        }
+        auto stack = translatePacket("ResourcePackStackPacket", {}, 2259, ver, ctx);
+        check(stack.has_value(), "pack stack modern exists");
+        if (stack && ver >= 898) {
+            Reader r(*stack);
+            bool b = true; std::uint32_t res = 99; std::string s; std::int32_t n = -1; bool prev = true, ed = true;
+            bool ok = r.readBool(b) && r.readUnsignedVarInt(res) && r.readString(s) && r.readI32(n) && r.readBool(prev) && r.readBool(ed);
+            check(ok && r.eof() && res == 0 && s == clientVersionForProtocol(ver) && n == 0 && !prev && !ed,
+                  "pack stack 898+ single list layout");
+        }
+    }
 }
 
 } // namespace

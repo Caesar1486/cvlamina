@@ -884,6 +884,18 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
 
 Bytes resourcePacksInfoFor(int ver) {
     Writer w;
+    if (ver >= 766) {
+        // 1.21.50 起改成 world_template + texture_packs 的新布局。
+        w.writeBool(false); // must_accept
+        w.writeBool(false); // has_addons
+        w.writeBool(false); // has_scripts
+        if (ver >= 818) w.writeBool(false); // disable_vibrant_visuals
+        static constexpr std::uint8_t kZeroUuid[16] = {};
+        w.writeBytes(kZeroUuid); // world_template.uuid
+        w.writeString(""); // world_template.version
+        w.writeI16(0); // texture_packs
+        return w.take();
+    }
     w.writeBool(false); // must accept
     if (ver >= 662) w.writeBool(false); // has addons
     w.writeBool(false); // scripting enabled
