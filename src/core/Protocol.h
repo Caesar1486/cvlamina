@@ -41,7 +41,7 @@ public:
     bool readVec2(std::array<float, 2>& out);
     bool readVec3(std::array<float, 3>& out);
 
-    // 1.16（< 527）的 blockpos y 是 unsigned varint；1.19+ 改成 zigzag varint。
+    // BlockCoordinates.y 在 1.26.10（944）起才改成 zigzag32；之前一直是 unsigned varint。
     bool readBlockPos(int protocolVersion, std::array<std::int32_t, 3>& out);
 
 private:

@@ -841,7 +841,7 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
 
     std::vector<std::uint8_t> mapped;
     bool remapped = false;
-    if (dstVer >= 419 && dstVer < 431 && ctx.mapBlockState) {
+    if (dstVer >= 419 && dstVer < 440 && ctx.mapBlockState) {
         BlockResolver        resolver;
         BlockResolver const* resolverPtr = nullptr;
         if (ctx.resolveBlock) {
@@ -855,7 +855,7 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
             remapped = true;
         else
             mapped.clear();
-    } else if (dstVer >= 431) {
+    } else if (dstVer >= 475) {
         mapped.assign(data.begin(), data.end());
         remapped = true;
     }
@@ -882,25 +882,36 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
 
 // ---- 资源包 ----
 
-Bytes resourcePacksInfo422() {
+Bytes resourcePacksInfoFor(int ver) {
     Writer w;
-    w.writeBool(false);
-    w.writeBool(false);
+    w.writeBool(false); // must accept
+    if (ver >= 662) w.writeBool(false); // has addons
+    w.writeBool(false); // scripting enabled
+    if (ver >= 448) w.writeBool(false); // forcing server packs enabled
     w.writeI16(0);
     w.writeI16(0);
+    if (ver >= 618) w.writeUnsignedVarInt(0); // CDN entries
     return w.take();
 }
 
-Bytes resourcePackStack419(std::string const& version) {
+Bytes resourcePackStackFor(int ver, std::string const& version) {
     Writer w;
     w.writeBool(false);
-    w.writeUnsignedVarInt(0);
-    w.writeUnsignedVarInt(0);
+    if (ver >= 898) {
+        w.writeUnsignedVarInt(0);
+    } else {
+        w.writeUnsignedVarInt(0);
+        w.writeUnsignedVarInt(0);
+    }
     w.writeString(version);
     w.writeI32(0);
     w.writeBool(false);
+    if (ver >= 671) w.writeBool(false); // has editor packs
     return w.take();
 }
+
+Bytes resourcePacksInfo422() { return resourcePacksInfoFor(422); }
+Bytes resourcePackStack419(std::string const& version) { return resourcePackStackFor(419, version); }
 
 bool xAvailableCommands(Reader& r, Writer& w, int srcVer, int dstVer) {
     auto rdU32 = [&](std::uint32_t& v) { std::int32_t t = 0; if (!r.readI32(t)) return false; v = static_cast<std::uint32_t>(t); return true; };
@@ -1255,11 +1266,20 @@ std::optional<Bytes> translatePacket(std::string_view              name,
         StartGameHeader h;
         if (!parseStartGameHeader(payload, h)) return std::nullopt;
         StartGameInfo info = ctx.startGame;
-        info.yOffset64     = dstVer < 431;
+        auto const known = clientVersionForProtocol(dstVer);
+        if (!known.empty()) info.version = known;
+        info.yOffset64 = dstVer < 475; // 1.18 以前世界高度 0..255，spawn/pos 都 +64
+        if (dstVer >= 428) return buildStartGameModern(h, info, dstVer);
         return buildStartGame419(h, info);
     }
-    if (name == "ResourcePacksInfoPacket") return resourcePacksInfo422();
-    if (name == "ResourcePackStackPacket") return resourcePackStack419(ctx.startGame.version);
+    if (name == "ResourcePacksInfoPacket") return resourcePacksInfoFor(dstVer);
+    if (name == "ResourcePackStackPacket") {
+        std::string version = ctx.startGame.version;
+        auto const known = clientVersionForProtocol(dstVer);
+        if (!known.empty()) version = known;
+        if (version.empty()) version = "1.16.201";
+        return resourcePackStackFor(dstVer, version);
+    }
 
     Reader r(payload);
     Writer w;

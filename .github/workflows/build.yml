@@ -60,6 +60,7 @@ jobs:
           $srcDir = $manifest.Directory.FullName
           New-Item -ItemType Directory -Force -Path pack\CVLL | Out-Null
           Copy-Item -Recurse -Force "$srcDir\*" pack\CVLL\
+          Copy-Item -Recurse -Force gateway_runtime pack\CVLL\gateway_runtime
           Get-ChildItem -Recurse pack | Select-Object FullName
           Compress-Archive -Path pack\CVLL -DestinationPath CVLL-server-windows-x64.zip -Force
       - uses: softprops/action-gh-release@v2

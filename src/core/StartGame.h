@@ -36,4 +36,13 @@ struct StartGameInfo {
 [[nodiscard]] std::vector<std::uint8_t> buildStartGame419(StartGameHeader const& header,
                                                           StartGameInfo const&  info);
 
+// 428 起（1.16.210+）StartGame 的布局；按目标协议逐版本写字段。
+// 428–431 用于 1.16.210 / 1.16.220；更高版本字段也一并支持，供后续地形翻译补齐后使用。
+[[nodiscard]] std::vector<std::uint8_t> buildStartGameModern(StartGameHeader const& header,
+                                                             StartGameInfo const&  info,
+                                                             int                   dstVer);
+
+// 协议号 -> 客户端版本字符串（只列已知版本，未知返回空串）。
+[[nodiscard]] std::string clientVersionForProtocol(int protocol);
+
 } // namespace cvll::core

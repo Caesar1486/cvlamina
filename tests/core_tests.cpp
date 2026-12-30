@@ -196,6 +196,16 @@ void testBlockPosVersions() {
     check(newR.readBlockPos(2225, got) && got[0] == -24 && got[1] == 71 && got[2] == -68,
           "blockpos 2225 round trip");
     check(newR.eof(), "blockpos 2225 exact");
+
+    // y=64：1.26.0（924）仍是 unsigned 1 字节，1.26.10（944）起是 zigzag 2 字节。
+    Writer beforeW, afterW;
+    beforeW.writeBlockPos(924, {10, 64, -5});
+    afterW.writeBlockPos(944, {10, 64, -5});
+    check(afterW.bytes().size() == beforeW.bytes().size() + 1, "blockpos y threshold at 944");
+    Reader beforeR(beforeW.bytes());
+    check(beforeR.readBlockPos(924, got) && got[1] == 64 && beforeR.eof(), "blockpos 924 unsigned y");
+    Reader afterR(afterW.bytes());
+    check(afterR.readBlockPos(944, got) && got[1] == 64 && afterR.eof(), "blockpos 944 zigzag y");
 }
 
 
@@ -762,6 +772,129 @@ void testCommandOutput419() {
     (void)pid;
 }
 
+
+bool consumeModernStartGame(Reader& r, int ver, std::string& versionOut) {
+    auto skipBool = [&]() { bool b = false; return r.readBool(b); };
+    auto skipString = [&]() { std::string s; return r.readString(s); };
+    std::int64_t i64 = 0; std::int32_t i32 = 0; std::int16_t i16 = 0; std::uint32_t u32 = 0; std::uint64_t u64 = 0;
+    std::uint8_t u8 = 0; float f = 0.0F; bool b = false;
+    std::array<float, 3> v3{}; std::array<float, 2> v2{}; std::array<std::int32_t, 3> bp{};
+    bool ok = true;
+    ok &= r.readVarLong(i64); ok &= r.readUnsignedVarLong(u64);
+    ok &= r.readVarInt(i32);
+    ok &= r.readVec3(v3); ok &= r.readVec2(v2);
+    if (ver >= 503) ok &= r.readI64(i64); else ok &= r.readVarInt(i32);
+    ok &= r.readI16(i16); ok &= skipString();
+    ok &= r.readVarInt(i32); ok &= r.readVarInt(i32); ok &= r.readVarInt(i32);
+    if (ver >= 671) ok &= r.readBool(b);
+    ok &= r.readVarInt(i32);
+    ok &= r.readBlockPos(ver, bp);
+    ok &= r.readBool(b);
+    if (ver >= 534) {
+        if (ver >= 671) ok &= r.readVarInt(i32); else ok &= r.readBool(b);
+        if (ver >= 582) { ok &= r.readBool(b); ok &= r.readBool(b); }
+        if (ver >= 2225) ok &= r.readByte(u8);
+    }
+    ok &= r.readVarInt(i32); ok &= r.readVarInt(i32); ok &= r.readBool(b); ok &= skipString();
+    ok &= r.readFloat(f); ok &= r.readFloat(f);
+    ok &= r.readBool(b); ok &= r.readBool(b); ok &= r.readBool(b);
+    ok &= r.readVarInt(i32); ok &= r.readVarInt(i32);
+    ok &= r.readBool(b); ok &= r.readBool(b);
+    ok &= r.readUnsignedVarInt(u32); ok &= r.readI32(i32);
+    ok &= r.readBool(b); ok &= r.readBool(b); ok &= r.readBool(b);
+    ok &= r.readVarInt(i32); ok &= r.readI32(i32);
+    ok &= r.readBool(b); ok &= r.readBool(b); ok &= r.readBool(b); ok &= r.readBool(b);
+    ok &= r.readBool(b); ok &= r.readBool(b); ok &= r.readBool(b); // template / world template / villagers
+    if (ver >= 544) { ok &= r.readBool(b); ok &= r.readBool(b); }
+    if (ver >= 567) ok &= r.readBool(b);
+    ok &= r.readString(versionOut);
+    ok &= r.readI32(i32); ok &= r.readI32(i32); ok &= r.readBool(b);
+    if (ver >= 465) { ok &= skipString(); ok &= skipString(); }
+    ok &= r.readBool(b);
+    if (ver >= 544) { ok &= r.readByte(u8); ok &= r.readBool(b); }
+    if (ver >= 685 && ver < 924) {
+        ok &= skipString(); ok &= skipString(); ok &= skipString();
+        if (ver >= 818) ok &= skipString();
+    }
+    if (ver >= 1001) { ok &= r.readVarInt(i32); ok &= r.readBool(b); }
+    ok &= skipString(); ok &= skipString(); ok &= skipString();
+    ok &= r.readBool(b);
+    if (ver < 818) ok &= r.readVarInt(i32);
+    ok &= r.readVarInt(i32); ok &= r.readBool(b); ok &= r.readI64(i64);
+    ok &= r.readVarInt(i32); ok &= r.readUnsignedVarInt(u32);
+    if (ver < 776) ok &= r.readUnsignedVarInt(u32);
+    ok &= skipString(); ok &= r.readBool(b);
+    if (ver >= 440) ok &= skipString();
+    if (ver >= 527) { ok &= r.skip(3); ok &= r.readI64(i64); ok &= r.skip(16); }
+    else if (ver >= 475) { ok &= r.readI64(i64); }
+    if (ver >= 544) ok &= r.readBool(b);
+    if (ver >= 582) ok &= r.readBool(b);
+    if (ver >= 589) ok &= r.readBool(b);
+    if (ver >= 827 && ver <= 860) ok &= r.readBool(b);
+    if (ver == 1001) ok &= r.readBool(b);
+    if (ver >= 924) { ok &= r.readBool(b); ok &= skipString(); ok &= skipString(); ok &= skipString(); ok &= skipString(); }
+    return ok;
+}
+
+void testStartGameModernVersions() {
+    Writer srv;
+    srv.writeVarLong(1001);
+    srv.writeUnsignedVarLong(2002);
+    srv.writeVarInt(5);
+    srv.writeVec3({-24.5F, 72.0F, -67.5F});
+    srv.writeVec2({90.0F, 0.0F});
+    for (int ver : {428, 431, 440, 448, 465, 471, 475, 503, 527, 544, 567, 582, 589, 671, 685, 776, 827, 860, 898, 924, 1001, 2168, 2225, 2259}) {
+        TranslateCtx ctx;
+        ctx.startGame.spawn = {-24, 70, -68};
+        ctx.startGame.tick = 3717270;
+        ctx.startGame.version = "ctx";
+        auto out = translatePacket("StartGamePacket", srv.bytes(), 2259, ver, ctx);
+        check(out.has_value(), "modern StartGame translated");
+        if (!out) continue;
+        Reader r(*out);
+        bool ok = true;
+        std::int64_t eid = 0; std::uint64_t rid = 0; std::int32_t gm = -1;
+        std::array<float, 3> pos{}; std::array<float, 2> rot{};
+        ok &= r.readVarLong(eid) && eid == 1001;
+        ok &= r.readUnsignedVarLong(rid) && rid == 2002;
+        ok &= r.readVarInt(gm) && gm == 0;
+        ok &= r.readVec3(pos) && r.readVec2(rot);
+        check(ok, "modern StartGame header");
+        if (ver < 475) {
+            check(pos[0] == -23.5F && pos[1] == 135.2F && pos[2] == -67.5F, "modern 1.16 pos y+64");
+        } else {
+            check(pos[0] == -24.5F && pos[1] == 72.0F && pos[2] == -67.5F, "modern 1.18+ pos from server");
+        }
+        std::string verOut;
+        Reader r2(*out);
+        bool body = consumeModernStartGame(r2, ver, verOut);
+        check(body && r2.eof(), "modern StartGame parse to exact end");
+        std::string expect = clientVersionForProtocol(ver);
+        if (expect.empty()) expect = "ctx";
+        check(verOut == expect, "modern StartGame version label");
+    }
+}
+
+void testPackBuildersByVersion() {
+    for (int ver : {419, 422, 428, 431}) {
+        TranslateCtx ctx;
+        auto info = translatePacket("ResourcePacksInfoPacket", {}, 2259, ver, ctx);
+        check(info.has_value() && info->size() == 6, "packs info 1.16 layout");
+        auto stack = translatePacket("ResourcePackStackPacket", {}, 2259, ver, ctx);
+        check(stack.has_value(), "pack stack 1.16 exists");
+        if (stack) {
+            Reader r(*stack);
+            bool b = true; std::uint32_t a = 0, c = 0; std::string s; std::int32_t n = 0;
+            bool ok = r.readBool(b) && r.readUnsignedVarInt(a) && r.readUnsignedVarInt(c) && r.readString(s) && r.readI32(n) && r.readBool(b);
+            check(ok && r.eof() && s == clientVersionForProtocol(ver), "pack stack 1.16 byte exact");
+        }
+    }
+    check(clientVersionForProtocol(419) == "1.16.100", "protocol 419 label");
+    check(clientVersionForProtocol(422) == "1.16.201", "protocol 422 label");
+    check(clientVersionForProtocol(428) == "1.16.210", "protocol 428 label");
+    check(clientVersionForProtocol(431) == "1.16.220", "protocol 431 label");
+}
+
 } // namespace
 
 int main() {
@@ -776,6 +909,8 @@ int main() {
     testProtocol2259Prep();
     testAvailableCommands422();
     testCommandOutput419();
+    testStartGameModernVersions();
+    testPackBuildersByVersion();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }

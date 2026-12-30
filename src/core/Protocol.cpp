@@ -115,7 +115,7 @@ bool Reader::readVec3(std::array<float, 3>& out) {
 
 bool Reader::readBlockPos(int protocolVersion, std::array<std::int32_t, 3>& out) {
     if (!readVarInt(out[0])) return false;
-    if (protocolVersion >= 527) {
+    if (protocolVersion >= 944) {
         if (!readVarInt(out[1])) return false;
     } else {
         std::uint32_t y = 0;
@@ -185,7 +185,7 @@ void Writer::writeVec3(std::array<float, 3> const& value) {
 
 void Writer::writeBlockPos(int protocolVersion, std::array<std::int32_t, 3> const& value) {
     writeVarInt(value[0]);
-    if (protocolVersion >= 527) {
+    if (protocolVersion >= 944) {
         writeVarInt(value[1]);
     } else {
         writeUnsignedVarInt(static_cast<std::uint32_t>(value[1]));

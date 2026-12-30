@@ -1,6 +1,6 @@
 # CVLL
 
-CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
+CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.100–1.16.220（协议 419–431）客户端。旧客户端连 19140，1.26 客户端直连 19132。MOD 按登录时记下的会话协议号选择目标版本布局，不再把所有旧客户端都按 419 处理。
 
 核心翻译层已兼容 1.26.70 / 1.26.71（协议 2259）新增字段：Text 参数组 queue、PlaySound 完整附加字段与 Attach Options、AddPlayer 骑乘方块附加块、NetworkSettings SCTP 字节。当前构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60，等 LeviLamina 上游发布 1.26.70+ 对应版本后再切换服务端目标协议。
 
@@ -10,7 +10,7 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支�
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
+1.16.100–1.16.220 clients connect to port 19140, served by the gateway runtime bundled with the mod (or [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway) as fallback). 1.26 clients keep using 19132 directly. The mod translates 2225 → 419–431 packets according to the session's protocol, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -24,20 +24,22 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支�
 | --- | --- | --- |
 | 1.26.60 | 2225 | 服务端原生，直连 19132，不翻译 |
 | 1.26.71 / 1.26.70 | 2259 | 核心翻译层已兼容 2259 字段；实际运行待 LeviLamina 支持 BDS 1.26.70+ |
-| 1.16.201 | 422 | 登录、StartGame 419、资源包、地形 v8、文本 / 玩家 / 实体 / 掉落物、NetworkSettings、经网关挖掘 |
-| 1.16.100 | 419 | 和 422 共用 StartGame 419 |
+| 1.16.220 | 431 | 核心单测通过（StartGame modern、资源包、LevelChunk 按 1.16 重编码）；未真机验收 |
+| 1.16.210 | 428 | 核心单测通过（同 431）；未真机验收 |
+| 1.16.201 | 422 | 登录、StartGame 419、资源包、地形 v8、文本 / 玩家 / 实体 / 掉落物、NetworkSettings、经网关挖掘；未真机验收 |
+| 1.16.100 | 419 | 和 422 共用 StartGame 419；核心单测通过 |
 
-MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外不动。
+MOD 只接管 `min_protocol`–`max_protocol` 区间（默认 419–431）内的客户端，区间外不动；同一服务端可同时接入上述 1.16 各协议版本。1.17 及以上的旧客户端还没做完整的地形/包翻译，不在当前支持范围。
 
 ## 工作方式
 
 ```
-1.16.201 客户端 ──19140──> crossversion-raknet-gateway ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
-1.26 客户端 ─────────────────────── 19132 ──────────────────────> 同上
+1.16.100–1.16.220 客户端 ──19140──> 内置网关（按客户端协议动态建会话） ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
+1.26 客户端 ─────────────────────────────── 19132 ───────────────────────────> 同上
 ```
 
-- 网关负责 RakNet 10 ↔ 11，把 1.16 的 `player_action` 合成 1.26 的 `PlayerAuthInput`，把 Login 的协议号写成 422。仓库：[crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
-- MOD 负责 422 ⇄ 服务端协议（2225/2259）的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。
+- 网关运行库随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
+- MOD 负责 服务端协议 2225 → 客户端协议（419–431）的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。每个会话保留自己的目标协议号，按 419 / 422 / 428 / 431 分别选择 StartGame 布局、资源包和 LevelChunk 编码。
 
 ## 要求
 
@@ -55,6 +57,8 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 ```
 mods/CVLL/CVLL.dll
 mods/CVLL/manifest.json
+mods/CVLL/gateway_runtime/proxy.js
+mods/CVLL/gateway_runtime/package.json
 ```
 
 或者用 lip（`lip.toml` 已写好）：
@@ -63,7 +67,7 @@ mods/CVLL/manifest.json
 lip install github.com/Caesar1486/cvll
 ```
 
-**网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
+**网关不用手动装。** MOD 自带 `gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
 
 ## 配置
 
@@ -95,7 +99,7 @@ lip install github.com/Caesar1486/cvll
 
 都在 `mods/CVLL/gateway/` 下：
 
-- `proxy.js`、`package.json`、`node_modules/`：下载的网关与依赖。
+- `proxy.js`、`package.json`、`node_modules/`：从 `gateway_runtime/` 复制的网关与依赖。
 - `config.json`：由 MOD 写入，上游端口、监听端口跟 MOD 配置一致。
 - `connections.log`：网关的连接与动作日志。
 - `gateway.out`：`node proxy.js` 的 stdout / stderr。
@@ -126,7 +130,9 @@ lip install github.com/Caesar1486/cvll
 - 旧客户端必须经网关 19140：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
 - 1.16 → 1.26 的上行包由网关处理。
 - 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
-- 1.16.201 真机还没跑过。
+- 支持范围是 1.16.100–1.16.220（协议 419–431）；1.17–1.26 的旧客户端还没做完整地形/包翻译。
+- 1.16.210 / 1.16.220 的 LevelChunk 仍用 1.16.201 的方块状态表（554 条）重编码，新版本新增方块状态会回退；StartGame / 资源包布局按 428 / 431 单独生成。
+- 1.16 全线的真机或模拟客户端进服实测还没做，目前只有 Linux 核心单测（261 项通过）和 Windows CI 构建。
 
 ## 从源码构建
 
@@ -143,7 +149,7 @@ xmake -y
 
 ```bash
 g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_tests && ./core_tests
-# core_tests: passed=122 failed=0
+# core_tests: passed=261 failed=0
 ```
 
 ## 实测记录
@@ -173,7 +179,8 @@ cvll/
       BlockIds116.inc        状态表数据
       LegacyIds.inc          方块名 → 1.16 数字 ID（547 条）
       Subchunk.h/.cpp        v9 / v8 子区块 → 1.16 v8
-  tests/core_tests.cpp       核心单测（122 项）
+  tests/core_tests.cpp       核心单测（258 项）
+  gateway_runtime/           随包网关运行库（proxy.js + package.json）
   tools/                     gen_block_ids.py / gen_legacy_ids.py 及数据源
   docs/ROADMAP.md            各版本要做的内容
   docs/TESTING.md            测试记录

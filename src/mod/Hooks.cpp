@@ -32,7 +32,6 @@
 namespace cvll {
 namespace {
 
-using core::kDstVer;
 using core::kSrcVer;
 
 // 用一个装着翻译后字节的包顶替原包发给 1.16 客户端。
@@ -61,7 +60,8 @@ private:
 };
 
 bool translateForSession(std::string const& key, ::Packet const& packet, std::vector<std::uint8_t>& out) {
-    if (sessionProtocol(key) == 0) return false;
+    int const dstVer = sessionProtocol(key);
+    if (dstVer == 0) return false;
 
     ::BinaryStream stream;
     packet.write(stream);
@@ -87,7 +87,8 @@ bool translateForSession(std::string const& key, ::Packet const& packet, std::ve
         ctx.startGame.tick = static_cast<std::int64_t>(level->getCurrentTick().tickID);
     }
     // spawn：先用 StartGame 头里的玩家位置兜底，下面按包内容再覆盖
-    ctx.startGame.version   = "1.16.201";
+    ctx.startGame.version   = core::clientVersionForProtocol(dstVer);
+    if (ctx.startGame.version.empty()) ctx.startGame.version = "1.16.201";
     ctx.startGame.levelId   = "Bedrock level";
     ctx.startGame.levelName = "Bedrock level";
 
@@ -111,7 +112,7 @@ bool translateForSession(std::string const& key, ::Packet const& packet, std::ve
         name,
         std::span<const std::uint8_t>(reinterpret_cast<std::uint8_t const*>(raw.data()), raw.size()),
         kSrcVer,
-        kDstVer,
+        dstVer,
         ctx
     );
     if (!res) return false;

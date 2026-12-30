@@ -4,10 +4,14 @@
 
 ### Added
 
+- 1.16.100–1.16.220（协议 419 / 422 / 428 / 431）多版本客户端支持：按会话协议号动态选择目标布局；新增 `buildStartGameModern`（428–2259 字段逐版本写出）、`ResourcePacksInfo` / `ResourcePackStack` 按目标协议生成、LevelChunk 对 428 / 431 也走 v8 重编码。
+- 随包网关运行库 `gateway_runtime/`（1.3.0）：按客户端实际协议号动态建会话，不再把下游写死 1.16.201 / 422；发布包和 `mods/CVLL/` 一并携带。
 - `AvailableCommandsPacket(76)` 1.26 → 1.16.201（419/422）翻译：flags、权限、枚举表、chained subcommands、suffixes、参数 `value_type` / `enum_type`；未知 `value_type` 降级为 `string`，与 CVStone Python 实现在 422 上输出逐字节一致。
-- `tests/core_tests.cpp` 新增 `testAvailableCommands422`，当前共 119 项通过。
+- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`，当前共 261 项通过。
 
 ### Changed
+
+- 配置默认接管区间 `min_protocol=419`、`max_protocol=431`（1.16.100–1.16.220），`Hooks.cpp` 不再使用固定 `kDstVer=419`，改读会话表里的客户端协议号。
 
 - 对外名称由 CVLamina 改为 CVLL（LeviLamina 缩写）：安装目录 `mods/CVLL/`、构建目标 `CVLL.dll`、发布包 `CVLL-server-windows-x64.zip`，资源图标同步换成 CVLL。
 

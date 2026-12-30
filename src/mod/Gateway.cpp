@@ -204,6 +204,27 @@ void gatewayWorker(std::filesystem::path gatewayDir, std::function<void(std::str
         return;
     }
     std::error_code ec;
+    // 随 MOD 分发的 gateway_runtime 优先；它支持按客户端实际协议号动态建会话。
+    auto runtimeDir = gatewayDir.parent_path() / "gateway_runtime";
+    if (std::filesystem::exists(runtimeDir / "proxy.js", ec)) {
+        std::filesystem::create_directories(gatewayDir, ec);
+        std::filesystem::copy_file(
+            runtimeDir / "proxy.js",
+            gatewayDir / "proxy.js",
+            std::filesystem::copy_options::overwrite_existing,
+            ec
+        );
+        std::error_code pkgEc;
+        if (std::filesystem::exists(runtimeDir / "package.json", pkgEc)) {
+            std::filesystem::copy_file(
+                runtimeDir / "package.json",
+                gatewayDir / "package.json",
+                std::filesystem::copy_options::overwrite_existing,
+                pkgEc
+            );
+        }
+        if (!ec) log("已载入随包网关运行库");
+    }
     if (!std::filesystem::exists(gatewayDir / "proxy.js", ec)) {
         if (!downloadGateway(gatewayDir, log)) return;
     }
