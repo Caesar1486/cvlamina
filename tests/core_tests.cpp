@@ -1104,6 +1104,30 @@ void testModernPacketLayouts() {
         }
     }
 
+    // AddItemEntity：428+ 是 varint 网络 ID 的 Item；419–427 仍是旧 aux 结构。
+    {
+        Writer src;
+        src.writeVarLong(10); src.writeUnsignedVarLong(11);
+        src.writeI16(1); src.writeU16(5); src.writeVarInt(2); src.writeBool(false);
+        src.writeUnsignedVarInt(0); src.writeUnsignedVarInt(0);
+        src.writeVec3({1.0F, 64.0F, 2.0F}); src.writeVec3({0.0F, 0.0F, 0.0F});
+        src.writeUnsignedVarInt(0); src.writeBool(false);
+        auto out431 = translatePacket("AddItemEntityPacket", src.bytes(), 2225, 431, ctx);
+        check(out431.has_value(), "AddItemEntity -> 431 translated");
+        if (out431) {
+            Reader r(*out431); std::int64_t eid = 0; std::uint64_t rid = 0; std::int32_t item = 0, m = 0; std::uint16_t count = 0; bool hasStack = true; std::int32_t br = 1; std::uint32_t extra = 1; std::array<float,3> pos{}, motion{}; std::uint32_t meta = 1; bool fish = true;
+            bool ok = r.readVarLong(eid) && eid == 10 && r.readUnsignedVarLong(rid) && rid == 11 && r.readVarInt(item) && item == 1 && r.readU16(count) && count == 5 && r.readVarInt(m) && m == 2 && r.readBool(hasStack) && !hasStack && r.readVarInt(br) && br == 0 && r.readUnsignedVarInt(extra) && extra == 0 && r.readVec3(pos) && r.readVec3(motion) && r.readUnsignedVarInt(meta) && meta == 0 && r.readBool(fish) && !fish && r.eof();
+            check(ok, "AddItemEntity -> 431 Item layout");
+        }
+        auto out419 = translatePacket("AddItemEntityPacket", src.bytes(), 2225, 419, ctx);
+        check(out419.has_value(), "AddItemEntity -> 419 translated");
+        if (out419) {
+            Reader r(*out419); std::int64_t eid = 0; std::uint64_t rid = 0; std::int32_t item = 0, aux = 0; std::int16_t nbt = 1; std::uint32_t u = 1;
+            bool ok = r.readVarLong(eid) && r.readUnsignedVarLong(rid) && r.readVarInt(item) && item == 1 && r.readVarInt(aux) && aux == ((2 << 8) | 5) && r.readI16(nbt) && nbt == 0 && r.readUnsignedVarInt(u) && u == 0 && r.readUnsignedVarInt(u) && u == 0;
+            check(ok, "AddItemEntity -> 419 old Item layout");
+        }
+    }
+
     // AddPlayer -> 现代目标（900）：abilities 带 vertical_fly_speed、links 带 angular、passenger_of_block 完整保留。
     {
         Writer src;

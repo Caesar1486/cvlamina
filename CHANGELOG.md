@@ -8,8 +8,8 @@
 - 随包网关运行库 `gateway_runtime/`（1.3.0）：按客户端实际协议号动态建会话，不再把下游写死 1.16.201 / 422；发布包和 `mods/CVLL/` 一并携带。
 - `AvailableCommandsPacket(76)` 1.26 → 1.16.201（419/422）翻译：flags、权限、枚举表、chained subcommands、suffixes、参数 `value_type` / `enum_type`；未知 `value_type` 降级为 `string`，与 CVStone Python 实现在 422 上输出逐字节一致。
 - `ResourcePacksInfo` 补上 766+（1.21.50 起）的 world_template + texture_packs 新布局，`ResourcePackStack` 在 898+ 只写 resource_packs 段。
-- 核心翻译层的包布局按目标协议补齐（为后续开放 1.17–1.26 客户端做底层准备）：`Text` 685/712/898/924/2259、`Disconnect` 712、`ContainerClose` 685、`Animate` 898/924、`SetEntityMotion` 662、`SetEntityData` 557 properties + 2168 legacy 字节、`MobEffect` 662/818/975、`UpdatePlayerGameType` 671、`NetworkChunkPublisherUpdate` 544、`AddPlayer` 503/534/557/712/776/2225、`CommandOutput` 898/2259。
-- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`、`testModernPacketLayouts`，当前共 314 项通过。
+- 核心翻译层的包布局按目标协议补齐（为后续开放 1.17–1.26 客户端做底层准备）：`Text` 685/712/898/924/2259、`Disconnect` 712、`ContainerClose` 685、`Animate` 898/924、`SetEntityMotion` 662、`SetEntityData` 557 properties + 2168 legacy 字节、`MobEffect` 662/818/975、`UpdatePlayerGameType` 671、`NetworkChunkPublisherUpdate` 544、`AddPlayer` 503/534/557/712/776/2225、`CommandOutput` 898/2259；`AddItemEntity` 428+ 按目标版本写 Item 结构（1.16.210+ 不再错用 1.16.100 的 aux 布局）。
+- `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`、`testModernPacketLayouts`，当前共 318 项通过。
 
 ### Changed
 

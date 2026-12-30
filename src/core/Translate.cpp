@@ -772,7 +772,7 @@ bool xAddItemEntity(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx c
     if (!r.skip(extraLen)) return false;
 
     std::uint32_t id = static_cast<std::uint32_t>(static_cast<std::uint16_t>(networkId));
-    if (dstVer < 431 && ctx.mapItemId) {
+    if (dstVer < 818 && ctx.mapItemId) {
         auto mapped = ctx.mapItemId(static_cast<std::uint32_t>(static_cast<std::uint16_t>(networkId)));
         if (mapped != 0) id = mapped;
     }
@@ -786,11 +786,32 @@ bool xAddItemEntity(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx c
 
     w.writeVarLong(eid);
     w.writeUnsignedVarLong(rid);
-    w.writeVarInt(static_cast<std::int32_t>(id));
-    w.writeVarInt(((meta & 0xFFFF) << 8) | (count & 0xFF));
-    w.writeI16(0); // nbt 长度
-    w.writeUnsignedVarInt(0); // can_place
-    w.writeUnsignedVarInt(0); // can_destroy
+    if (dstVer >= 2168) {
+        // ItemV4：i16 网络 ID、u16 数量、varint 元数据、has_stack、block_runtime、长度前缀 extra。
+        w.writeI16(static_cast<std::int16_t>(static_cast<std::uint16_t>(id)));
+        w.writeU16(count);
+        w.writeVarInt(meta);
+        w.writeBool(false);
+        w.writeUnsignedVarInt(0);
+        w.writeUnsignedVarInt(0);
+    } else if (dstVer >= 428) {
+        // 1.16.210–1.26.30 的 Item：varint 网络 ID（0 表示空），非空时带数量/元数据/extra 长度。
+        w.writeVarInt(static_cast<std::int32_t>(static_cast<std::uint16_t>(id)));
+        if (id != 0) {
+            w.writeU16(count);
+            w.writeVarInt(meta);
+            w.writeBool(false);
+            w.writeVarInt(0);
+            w.writeUnsignedVarInt(0);
+        }
+    } else {
+        // 1.16.100/1.16.201 旧 Item 结构：aux varint + i16 NBT 长度 + can_place/can_destroy。
+        w.writeVarInt(static_cast<std::int32_t>(id));
+        w.writeVarInt(((meta & 0xFFFF) << 8) | (count & 0xFF));
+        w.writeI16(0); // nbt 长度
+        w.writeUnsignedVarInt(0); // can_place
+        w.writeUnsignedVarInt(0); // can_destroy
+    }
     w.writeVec3(pos);
     w.writeVec3(motion);
     metaEncode(w, dstVer, metaRows);
