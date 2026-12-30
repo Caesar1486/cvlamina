@@ -113,7 +113,7 @@ lip install github.com/Caesar1486/cvll
 
 `src/core/Translate.cpp` 里 1.26 → 419 的包（约 33 个）：
 
-`PlayStatus`、`Disconnect`、`Text`、`AvailableCommands`（1.26 → 419 命令树）、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
+`PlayStatus`、`Disconnect`、`Text`、`AvailableCommands`（1.26 → 419 命令树）、`CommandOutput`（1.26 命令输出 → 419 布局）、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
 
 
 
@@ -125,7 +125,7 @@ lip install github.com/Caesar1486/cvll
 
 - 旧客户端必须经网关 19140：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
 - 1.16 → 1.26 的上行包由网关处理。
-- 实体、物品栏、命令表这些还没补；没有 schema 的下行包客户端收到会忽略。
+- 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
 - 1.16.201 真机还没跑过。
 
 ## 从源码构建
@@ -143,7 +143,7 @@ xmake -y
 
 ```bash
 g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_tests && ./core_tests
-# core_tests: passed=119 failed=0
+# core_tests: passed=122 failed=0
 ```
 
 ## 实测记录
@@ -173,7 +173,7 @@ cvll/
       BlockIds116.inc        状态表数据
       LegacyIds.inc          方块名 → 1.16 数字 ID（547 条）
       Subchunk.h/.cpp        v9 / v8 子区块 → 1.16 v8
-  tests/core_tests.cpp       核心单测（119 项）
+  tests/core_tests.cpp       核心单测（122 项）
   tools/                     gen_block_ids.py / gen_legacy_ids.py 及数据源
   docs/ROADMAP.md            各版本要做的内容
   docs/TESTING.md            测试记录

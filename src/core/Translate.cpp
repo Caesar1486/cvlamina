@@ -1049,6 +1049,70 @@ bool xAvailableCommands(Reader& r, Writer& w, int srcVer, int dstVer) {
     return true;
 }
 
+
+bool xCommandOutput(Reader& r, Writer& w, int srcVer, int dstVer) {
+    // 1.26（898+/2259）CommandOutput：现代 CommandOrigin（string origin_name + uuid + request_id + i64 player_id）
+    // + string out_type + u32 success + 消息数组 + 可选 data；1.16.201 是 uvarint origin + uuid + request_id + u8 type + uvarint 计数。
+    std::string originName, requestId;
+    std::span<const std::uint8_t> uuid;
+    std::int64_t playerId = 0;
+    if (!r.readString(originName) || !r.readSpan(16, uuid) || !r.readString(requestId) || !r.readI64(playerId)) return false;
+    if (originName.empty()) originName = "player";
+    std::string kind;
+    if (!r.readString(kind)) return false;
+    static char const* kinds[] = {"none", "lastoutput", "silent", "alloutput", "dataset"};
+    std::uint8_t outType = 0;
+    for (std::uint8_t i = 0; i < 5; ++i) if (kind == kinds[i]) { outType = i; break; }
+    std::int32_t successRaw = 0;
+    if (!r.readI32(successRaw)) return false;
+    std::uint32_t success = static_cast<std::uint32_t>(successRaw);
+    std::uint32_t msgCount = 0;
+    if (!r.readUnsignedVarInt(msgCount)) return false;
+    struct Msg { bool internal = false; std::string id; std::vector<std::string> params; };
+    std::vector<Msg> msgs;
+    msgs.reserve(msgCount);
+    for (std::uint32_t i = 0; i < msgCount; ++i) {
+        Msg m;
+        if (!r.readString(m.id) || !r.readBool(m.internal)) return false;
+        std::uint32_t pc = 0;
+        if (!r.readUnsignedVarInt(pc)) return false;
+        for (std::uint32_t j = 0; j < pc; ++j) {
+            std::string s; if (!r.readString(s)) return false; m.params.push_back(std::move(s));
+        }
+        if (srcVer >= 2259) {
+            bool hasRaw = false; if (!r.readBool(hasRaw)) return false;
+            if (hasRaw) { std::string raw; if (!r.readString(raw)) return false; }
+        }
+        msgs.push_back(std::move(m));
+    }
+    bool hasData = false;
+    std::string data;
+    if (!r.readBool(hasData)) return false;
+    if (hasData && !r.readString(data)) return false;
+
+    // origin_name -> 1.16 CommandOrigin 枚举；玩家来源默认 0。
+    std::uint32_t origin = 0;
+    if (originName == "commandblock") origin = 1;
+    else if (originName == "minecraftcommand") origin = 2;
+    else if (originName == "entity") origin = 3;
+    else if (originName == "virtual") origin = 4;
+    w.writeUnsignedVarInt(origin);
+    w.writeBytes(uuid);
+    w.writeString(requestId);
+    if (origin == 3 || origin == 4) w.writeVarLong(playerId);
+    w.writeByte(outType);
+    w.writeUnsignedVarInt(success);
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(msgs.size()));
+    for (auto const& m : msgs) {
+        w.writeBool(m.internal);
+        w.writeString(m.id);
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(m.params.size()));
+        for (auto const& s : m.params) w.writeString(s);
+    }
+    if (outType == 4) w.writeString(data);
+    return true;
+}
+
 bool xNetworkSettings(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::uint16_t threshold = 0, algorithm = 0;
     bool          throttleEnabled = false;
@@ -1084,6 +1148,7 @@ Entry const* findEntry(std::string_view name) {
         {"PlayStatusPacket", 2, xPlayStatus},
         {"DisconnectPacket", 5, xDisconnect},
         {"NetworkSettingsPacket", 143, xNetworkSettings},
+        {"CommandOutputPacket", 79, xCommandOutput},
         {"AvailableCommandsPacket", 76, xAvailableCommands},
         {"TextPacket", 9, xText},
         {"SetTimePacket", 10, xVarInt1},
@@ -1168,6 +1233,7 @@ const char* packetNameById(int id) {
         {"SetEntityMotionPacket", 28, nullptr},    {"SetCommandsEnabledPacket", 59, nullptr},
         {"SetDefaultGameTypePacket", 105, nullptr},{"SetEntityLinkPacket", 41, nullptr},
         {"ModalFormRequestPacket", 100, nullptr},  {"ShowCreditsPacket", 75, nullptr},
+        {"CommandOutputPacket", 79, nullptr},
         {"SetEntityDataPacket", 39, nullptr},      {"UpdateBlockPacket", 21, nullptr},
         {"RemoveActorPacket", 14, nullptr},        {"SetActorMotionPacket", 40, nullptr},
         {"MobEffectPacket", 124, nullptr},         {"BlockPickRequestPacket", 34, nullptr},

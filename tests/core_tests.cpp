@@ -721,6 +721,47 @@ void testAvailableCommands422() {
     check(r.eof(), "AvailableCommands 422 byte exact");
 }
 
+void testCommandOutput419() {
+    Writer src;
+    src.writeString("player");
+    src.writeBytes(std::span<const std::uint8_t>(std::array<std::uint8_t,16>{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}.data(), 16));
+    src.writeString("req-1");
+    src.writeI64(42);
+    src.writeString("lastoutput");
+    src.writeI32(1);
+    src.writeUnsignedVarInt(1);
+    src.writeString("commands.generic.unknown");
+    src.writeBool(false);
+    src.writeUnsignedVarInt(1);
+    src.writeString("foo");
+    src.writeBool(false); // 2259 raw_message absent
+    src.writeBool(false); // data absent
+    TranslateCtx ctx;
+    auto out = translatePacket("CommandOutputPacket", src.bytes(), 2259, 419, ctx);
+    check(out.has_value(), "CommandOutput 2259 -> 419 translated");
+    if (!out) return;
+    Reader r(*out);
+    std::uint32_t origin = 9, success = 9, n = 9, pc = 9;
+    std::span<const std::uint8_t> uuid;
+    std::string s, rid, param;
+    std::int64_t pid = 0;
+    std::uint8_t type = 9;
+    bool internal = true;
+    bool ok = r.readUnsignedVarInt(origin) && origin == 0;
+    ok &= r.readSpan(16, uuid) && uuid.size() == 16 && uuid[0] == 1 && uuid[15] == 16;
+    ok &= r.readString(rid) && rid == "req-1";
+    ok &= r.readByte(type) && type == 1;
+    ok &= r.readUnsignedVarInt(success) && success == 1;
+    ok &= r.readUnsignedVarInt(n) && n == 1;
+    ok &= r.readBool(internal) && !internal;
+    ok &= r.readString(s) && s == "commands.generic.unknown";
+    ok &= r.readUnsignedVarInt(pc) && pc == 1;
+    ok &= r.readString(param) && param == "foo";
+    check(ok, "CommandOutput 419 layout");
+    check(r.eof(), "CommandOutput 419 byte exact");
+    (void)pid;
+}
+
 } // namespace
 
 int main() {
@@ -734,6 +775,7 @@ int main() {
     testBlockMapAndChunk();
     testProtocol2259Prep();
     testAvailableCommands422();
+    testCommandOutput419();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }
