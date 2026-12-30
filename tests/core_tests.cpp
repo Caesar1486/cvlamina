@@ -676,6 +676,51 @@ void testProtocol2259Prep() {
     }
 }
 
+
+void testAvailableCommands422() {
+    // 1.26（2259）命令表降级到 422：已知参数类型映射，未知类型降级 string。
+    Writer src;
+    src.writeUnsignedVarInt(1); src.writeString("alpha");          // enum_values
+    src.writeUnsignedVarInt(0);                                     // chained_subcommand_values
+    src.writeUnsignedVarInt(0);                                     // suffixes
+    src.writeUnsignedVarInt(1); src.writeString("e");               // enums
+    src.writeUnsignedVarInt(1); src.writeI32(0);                    // lu32 enum value
+    src.writeUnsignedVarInt(0);                                     // chained_subcommands
+    src.writeUnsignedVarInt(1);                                     // commands
+    src.writeString("demo"); src.writeString("desc");
+    src.writeU16(0); src.writeString("normal"); src.writeI32(-1);
+    src.writeUnsignedVarInt(0);                                     // offsets
+    src.writeUnsignedVarInt(1); src.writeBool(false);               // overloads
+    src.writeUnsignedVarInt(2);                                     // params
+    src.writeString("who"); src.writeU16(8); src.writeU16(0x10); src.writeBool(false); src.writeByte(0);
+    src.writeString("extra"); src.writeU16(56); src.writeU16(0x10); src.writeBool(true); src.writeByte(0);
+    src.writeUnsignedVarInt(0);                                     // dynamic enums
+    src.writeUnsignedVarInt(0);                                     // constraints
+
+    TranslateCtx ctx;
+    auto out = translatePacket("AvailableCommandsPacket", src.bytes(), 2259, 422, ctx);
+    check(out.has_value(), "AvailableCommands 2259 -> 422 translated");
+    if (!out) return;
+    Reader r(*out);
+    std::uint32_t u = 0; std::string s;
+    bool b = false; std::uint8_t b8 = 0; std::uint16_t u16 = 0; std::int32_t i32 = 0;
+    bool ok = r.readUnsignedVarInt(u) && u == 1 && r.readString(s) && s == "alpha";
+    ok &= r.readUnsignedVarInt(u) && u == 0; // suffixes
+    ok &= r.readUnsignedVarInt(u) && u == 1 && r.readString(s) && s == "e";
+    ok &= r.readUnsignedVarInt(u) && u == 1 && r.readByte(b8) && b8 == 0; // 1-byte enum value
+    ok &= r.readUnsignedVarInt(u) && u == 1 && r.readString(s) && s == "demo" && r.readString(s) && s == "desc";
+    ok &= r.readByte(b8) && b8 == 0;          // flags u8
+    ok &= r.readByte(b8) && b8 == 0;          // permission normal
+    ok &= r.readI32(i32) && i32 == -1;
+    ok &= r.readUnsignedVarInt(u) && u == 1; // overload count, chaining omitted
+    ok &= r.readUnsignedVarInt(u) && u == 2; // params
+    ok &= r.readString(s) && s == "who" && r.readU16(u16) && u16 == 6 && r.readU16(u16) && u16 == 0x10 && r.readByte(b8) && b8 == 0 && r.readByte(b8) && b8 == 0;
+    ok &= r.readString(s) && s == "extra" && r.readU16(u16) && u16 == 29 && r.readU16(u16) && u16 == 0x10 && r.readByte(b8) && b8 == 1 && r.readByte(b8) && b8 == 0;
+    ok &= r.readUnsignedVarInt(u) && u == 0 && r.readUnsignedVarInt(u) && u == 0;
+    check(ok, "AvailableCommands 422 mapped fields");
+    check(r.eof(), "AvailableCommands 422 byte exact");
+}
+
 } // namespace
 
 int main() {
@@ -688,6 +733,7 @@ int main() {
     testTranslateLoginChain();
     testBlockMapAndChunk();
     testProtocol2259Prep();
+    testAvailableCommands422();
     std::printf("core_tests: passed=%d failed=%d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
 }

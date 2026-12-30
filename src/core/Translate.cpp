@@ -902,6 +902,153 @@ Bytes resourcePackStack419(std::string const& version) {
     return w.take();
 }
 
+bool xAvailableCommands(Reader& r, Writer& w, int srcVer, int dstVer) {
+    auto rdU32 = [&](std::uint32_t& v) { std::int32_t t = 0; if (!r.readI32(t)) return false; v = static_cast<std::uint32_t>(t); return true; };
+    std::uint32_t valuesLen = 0;
+    if (!r.readUnsignedVarInt(valuesLen)) return false;
+    std::vector<std::string> enumValues;
+    enumValues.reserve(valuesLen);
+    for (std::uint32_t i = 0; i < valuesLen; ++i) { std::string s; if (!r.readString(s)) return false; enumValues.push_back(std::move(s)); }
+    std::vector<std::string> chainedValues;
+    if (srcVer >= 594) {
+        std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+        for (std::uint32_t i = 0; i < n; ++i) { std::string s; if (!r.readString(s)) return false; chainedValues.push_back(std::move(s)); }
+    }
+    std::vector<std::string> suffixes;
+    { std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+      for (std::uint32_t i = 0; i < n; ++i) { std::string s; if (!r.readString(s)) return false; suffixes.push_back(std::move(s)); } }
+    struct EnumDef { std::string name; std::vector<std::uint32_t> values; };
+    std::vector<EnumDef> enums;
+    { std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+      for (std::uint32_t i = 0; i < n; ++i) {
+        EnumDef e; if (!r.readString(e.name)) return false;
+        std::uint32_t m = 0; if (!r.readUnsignedVarInt(m)) return false;
+        for (std::uint32_t j = 0; j < m; ++j) { std::uint32_t v = 0; if (srcVer >= 898 ? !rdU32(v) : !r.readUnsignedVarInt(v)) return false; e.values.push_back(v); }
+        enums.push_back(std::move(e));
+      } }
+    struct ChainDef { std::string name; std::vector<std::pair<std::uint32_t, std::uint32_t>> pairs; };
+    std::vector<ChainDef> chains;
+    if (srcVer >= 594) {
+        std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            ChainDef c; if (!r.readString(c.name)) return false;
+            std::uint32_t m = 0; if (!r.readUnsignedVarInt(m)) return false;
+            for (std::uint32_t j = 0; j < m; ++j) {
+                std::uint32_t a = 0, b = 0;
+                if (srcVer >= 898) { if (!r.readUnsignedVarInt(a) || !r.readUnsignedVarInt(b)) return false; }
+                else { std::uint16_t aa=0, bb=0; if (!r.readU16(aa) || !r.readU16(bb)) return false; a=aa; b=bb; }
+                c.pairs.emplace_back(a, b);
+            }
+            chains.push_back(std::move(c));
+        }
+    }
+    struct Param { std::string name; std::uint16_t valueType = 1, enumType = 16; bool optional = false; std::uint8_t options = 0; };
+    struct Overload { bool chaining = false; std::vector<Param> params; };
+    struct Cmd { std::string name, desc, perm; std::uint16_t flags = 0; std::int32_t alias = 0; std::vector<std::uint32_t> offsets; std::vector<Overload> overloads; };
+    std::vector<Cmd> cmds;
+    { std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+      for (std::uint32_t i = 0; i < n; ++i) {
+        Cmd c; if (!r.readString(c.name) || !r.readString(c.desc)) return false;
+        if (srcVer >= 448) { if (!r.readU16(c.flags)) return false; } else { std::uint8_t b = 0; if (!r.readByte(b)) return false; c.flags = b; }
+        if (srcVer >= 898) { if (!r.readString(c.perm)) return false; } else { std::uint8_t b = 0; if (!r.readByte(b)) return false; static char const* pm[] = {"normal","operator","automation","host","owner","internal"}; c.perm = b < 6 ? pm[b] : "normal"; }
+        if (!r.readI32(c.alias)) return false;
+        if (srcVer >= 594) {
+            std::uint32_t m = 0; if (!r.readUnsignedVarInt(m)) return false;
+            for (std::uint32_t j = 0; j < m; ++j) { std::uint32_t v = 0; if (srcVer >= 898 ? !rdU32(v) : !r.readUnsignedVarInt(v)) return false; c.offsets.push_back(v); }
+        }
+        std::uint32_t oc = 0; if (!r.readUnsignedVarInt(oc)) return false;
+        for (std::uint32_t j = 0; j < oc; ++j) {
+            Overload ov;
+            if (srcVer >= 594 && !r.readBool(ov.chaining)) return false;
+            std::uint32_t pc = 0; if (!r.readUnsignedVarInt(pc)) return false;
+            for (std::uint32_t k = 0; k < pc; ++k) {
+                Param p; if (!r.readString(p.name) || !r.readU16(p.valueType) || !r.readU16(p.enumType) || !r.readBool(p.optional) || !r.readByte(p.options)) return false;
+                ov.params.push_back(std::move(p));
+            }
+            c.overloads.push_back(std::move(ov));
+        }
+        cmds.push_back(std::move(c));
+      } }
+    struct Dyn { std::string name; std::vector<std::string> values; };
+    std::vector<Dyn> dyns;
+    { std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+      for (std::uint32_t i = 0; i < n; ++i) {
+        Dyn d; if (!r.readString(d.name)) return false;
+        std::uint32_t m = 0; if (!r.readUnsignedVarInt(m)) return false;
+        for (std::uint32_t j = 0; j < m; ++j) { std::string s; if (!r.readString(s)) return false; d.values.push_back(std::move(s)); }
+        dyns.push_back(std::move(d));
+      } }
+    struct Con { std::int32_t vi = 0, ei = 0; std::vector<std::uint8_t> cs; };
+    std::vector<Con> cons;
+    { std::uint32_t n = 0; if (!r.readUnsignedVarInt(n)) return false;
+      for (std::uint32_t i = 0; i < n; ++i) {
+        Con c; if (!r.readI32(c.vi) || !r.readI32(c.ei)) return false;
+        std::uint32_t m = 0; if (!r.readUnsignedVarInt(m)) return false;
+        for (std::uint32_t j = 0; j < m; ++j) { std::uint8_t b = 0; if (!r.readByte(b)) return false; c.cs.push_back(b); }
+        cons.push_back(std::move(c));
+      } }
+
+    w.writeUnsignedVarInt(valuesLen);
+    for (auto const& s : enumValues) w.writeString(s);
+    if (dstVer >= 594) { w.writeUnsignedVarInt(static_cast<std::uint32_t>(chainedValues.size())); for (auto const& s : chainedValues) w.writeString(s); }
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(suffixes.size()));
+    for (auto const& s : suffixes) w.writeString(s);
+    auto enumFmt = [&](std::uint32_t v) -> int { return v <= 0x100 ? 0 : (v <= 0x10000 ? 1 : 2); };
+    int fmt = enumFmt(valuesLen);
+    auto wrEnumVal = [&](std::uint32_t v) { if (dstVer >= 898) w.writeI32(static_cast<std::int32_t>(v)); else if (fmt == 0) w.writeByte(static_cast<std::uint8_t>(v)); else if (fmt == 1) w.writeU16(static_cast<std::uint16_t>(v)); else w.writeI32(static_cast<std::int32_t>(v)); };
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(enums.size()));
+    for (auto const& e : enums) { w.writeString(e.name); w.writeUnsignedVarInt(static_cast<std::uint32_t>(e.values.size())); for (auto v : e.values) wrEnumVal(v); }
+    if (dstVer >= 594) {
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(chains.size()));
+        for (auto const& c : chains) {
+            w.writeString(c.name); w.writeUnsignedVarInt(static_cast<std::uint32_t>(c.pairs.size()));
+            for (auto [a, b] : c.pairs) {
+                if (dstVer >= 898) { w.writeUnsignedVarInt(a); w.writeUnsignedVarInt(b); }
+                else { w.writeU16(static_cast<std::uint16_t>(a)); w.writeU16(static_cast<std::uint16_t>(b)); }
+            }
+        }
+    }
+    auto mapType = [&](std::uint16_t t) -> std::uint16_t {
+        // 源 1.26 value_type -> 1.16.201（422 值表）
+        switch (t) {
+            case 1: return 1; case 3: return 2; case 4: return 3; case 5: return 4;
+            case 6: return 5; case 7: return 5; case 8: return 6; case 10: return 6;
+            case 17: return 14; case 23: return 1; case 43: return 29; case 44: return 29;
+            case 52: return 29; case 53: return 37; case 55: return 41; case 58: return 43;
+            case 62: return 46; case 71: return 29; case 75: return 53; default: return 29;
+        }
+    };
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(cmds.size()));
+    for (auto const& c : cmds) {
+        w.writeString(c.name); w.writeString(c.desc);
+        if (dstVer >= 448) w.writeU16(c.flags); else w.writeByte(static_cast<std::uint8_t>(c.flags & 0xFF));
+        if (dstVer >= 898) w.writeString(c.perm);
+        else {
+            std::uint8_t p = 0;
+            if (c.perm == "operator") p = 1; else if (c.perm == "automation") p = 2; else if (c.perm == "host") p = 3; else if (c.perm == "owner") p = 4; else if (c.perm == "internal") p = 5;
+            w.writeByte(p);
+        }
+        w.writeI32(c.alias);
+        if (dstVer >= 594) {
+            w.writeUnsignedVarInt(static_cast<std::uint32_t>(c.offsets.size()));
+            for (auto o : c.offsets) { if (dstVer >= 898) w.writeI32(static_cast<std::int32_t>(o)); else w.writeU16(static_cast<std::uint16_t>(o)); }
+        }
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(c.overloads.size()));
+        for (auto const& ov : c.overloads) {
+            if (dstVer >= 594) w.writeBool(ov.chaining);
+            w.writeUnsignedVarInt(static_cast<std::uint32_t>(ov.params.size()));
+            for (auto const& p : ov.params) {
+                w.writeString(p.name); w.writeU16(mapType(p.valueType)); w.writeU16(p.enumType); w.writeBool(p.optional); w.writeByte(p.options);
+            }
+        }
+    }
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(dyns.size()));
+    for (auto const& d : dyns) { w.writeString(d.name); w.writeUnsignedVarInt(static_cast<std::uint32_t>(d.values.size())); for (auto const& s : d.values) w.writeString(s); }
+    w.writeUnsignedVarInt(static_cast<std::uint32_t>(cons.size()));
+    for (auto const& c : cons) { w.writeI32(c.vi); w.writeI32(c.ei); w.writeUnsignedVarInt(static_cast<std::uint32_t>(c.cs.size())); for (auto b : c.cs) w.writeByte(b); }
+    return true;
+}
+
 bool xNetworkSettings(Reader& r, Writer& w, int srcVer, int dstVer) {
     std::uint16_t threshold = 0, algorithm = 0;
     bool          throttleEnabled = false;
@@ -937,6 +1084,7 @@ Entry const* findEntry(std::string_view name) {
         {"PlayStatusPacket", 2, xPlayStatus},
         {"DisconnectPacket", 5, xDisconnect},
         {"NetworkSettingsPacket", 143, xNetworkSettings},
+        {"AvailableCommandsPacket", 76, xAvailableCommands},
         {"TextPacket", 9, xText},
         {"SetTimePacket", 10, xVarInt1},
         {"SetDifficultyPacket", 60, xUVarInt1},
@@ -1007,6 +1155,7 @@ const char* packetNameById(int id) {
     static Entry const kTable[] = {
         {"PlayStatusPacket", 2, nullptr},          {"DisconnectPacket", 5, nullptr},
         {"NetworkSettingsPacket", 143, nullptr},
+        {"AvailableCommandsPacket", 76, nullptr},
         {"TextPacket", 9, nullptr},                {"SetTimePacket", 10, nullptr},
         {"SetDifficultyPacket", 60, nullptr},      {"ChunkRadiusUpdatedPacket", 70, nullptr},
         {"SetPlayerGameTypePacket", 62, nullptr},  {"LevelEventPacket", 25, nullptr},

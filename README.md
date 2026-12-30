@@ -113,7 +113,7 @@ lip install github.com/Caesar1486/cvlamina
 
 `src/core/Translate.cpp` 里 1.26 → 419 的包（约 33 个）：
 
-`PlayStatus`、`Disconnect`、`Text`、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
+`PlayStatus`、`Disconnect`、`Text`、`AvailableCommands`（1.26 → 419 命令树）、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
 
 
 
@@ -143,7 +143,7 @@ xmake -y
 
 ```bash
 g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_tests && ./core_tests
-# core_tests: passed=108 failed=0
+# core_tests: passed=119 failed=0
 ```
 
 ## 实测记录
@@ -173,7 +173,7 @@ cvlamina/
       BlockIds116.inc        状态表数据
       LegacyIds.inc          方块名 → 1.16 数字 ID（547 条）
       Subchunk.h/.cpp        v9 / v8 子区块 → 1.16 v8
-  tests/core_tests.cpp       核心单测（108 项）
+  tests/core_tests.cpp       核心单测（119 项）
   tools/                     gen_block_ids.py / gen_legacy_ids.py 及数据源
   docs/ROADMAP.md            各版本要做的内容
   docs/TESTING.md            测试记录
