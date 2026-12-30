@@ -38,7 +38,7 @@ jobs:
         run: Get-ChildItem -Recurse bin | Select-Object FullName, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: CVLamina-bin
+          name: CVLL-bin
           path: bin/**
 
   release:
@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: CVLamina-bin
+          name: CVLL-bin
           path: artifact
       - name: Pack mod zip
         shell: pwsh
@@ -58,10 +58,10 @@ jobs:
           $manifest = Get-ChildItem -Recurse artifact -Filter manifest.json | Select-Object -First 1
           if (-not $manifest) { throw "artifact 里没有 manifest.json" }
           $srcDir = $manifest.Directory.FullName
-          New-Item -ItemType Directory -Force -Path pack\CVLamina | Out-Null
-          Copy-Item -Recurse -Force "$srcDir\*" pack\CVLamina\
+          New-Item -ItemType Directory -Force -Path pack\CVLL | Out-Null
+          Copy-Item -Recurse -Force "$srcDir\*" pack\CVLL\
           Get-ChildItem -Recurse pack | Select-Object FullName
-          Compress-Archive -Path pack\CVLamina -DestinationPath CVLamina-server-windows-x64.zip -Force
+          Compress-Archive -Path pack\CVLL -DestinationPath CVLL-server-windows-x64.zip -Force
       - uses: softprops/action-gh-release@v2
         with:
-          files: CVLamina-server-windows-x64.zip
+          files: CVLL-server-windows-x64.zip

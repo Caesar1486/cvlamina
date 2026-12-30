@@ -1,8 +1,8 @@
 #pragma once
 
-namespace cvlamina {
+namespace cvll {
 
 void installHooks();
 void uninstallHooks();
 
-} // namespace cvlamina
+} // namespace cvll

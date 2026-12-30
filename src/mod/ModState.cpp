@@ -3,7 +3,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace cvlamina {
+namespace cvll {
 
 namespace {
 
@@ -42,4 +42,4 @@ void forgetSession(std::string const& key) {
     gSessions.erase(key);
 }
 
-} // namespace cvlamina
+} // namespace cvll

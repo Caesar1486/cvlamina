@@ -3,7 +3,7 @@ id = "github.com/Caesar1486/cvlamina"
 version = "0.3.0"
 
 [info]
-name = "CVLamina"
+name = "CVLL"
 description = "让旧版 Bedrock 客户端接入 1.26 LeviLamina 服务端 / Legacy Bedrock client protocol support for LeviLamina"
 tags = ["platform:levilamina", "type:mod", "crossversion"]
 
@@ -16,7 +16,7 @@ platform = "win-x64"
 
 [[variants."".assets]]
 type = "zip"
-urls = ["https://{{id}}/releases/download/v{{version}}/CVLamina-server-windows-x64.zip"]
-place = [{ src = "CVLamina/", dest = "mods/CVLamina/" }]
+urls = ["https://{{id}}/releases/download/v{{version}}/CVLL-server-windows-x64.zip"]
+place = [{ src = "CVLL/", dest = "mods/CVLL/" }]
 
-preserve_files = ["mods/CVLamina/config/config.json"]
+preserve_files = ["mods/CVLL/config/config.json"]

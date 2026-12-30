@@ -4,14 +4,14 @@
 
 #include "ll/api/mod/NativeMod.h"
 
-namespace cvlamina {
+namespace cvll {
 
-class CVLaminaMod {
+class CVLLMod {
 
 public:
-    static CVLaminaMod& getInstance();
+    static CVLLMod& getInstance();
 
-    CVLaminaMod() : mSelf(*ll::mod::NativeMod::current()) {}
+    CVLLMod() : mSelf(*ll::mod::NativeMod::current()) {}
 
     [[nodiscard]] ll::mod::NativeMod& getSelf() const { return mSelf; }
 
@@ -23,4 +23,4 @@ private:
     ll::mod::NativeMod& mSelf;
 };
 
-} // namespace cvlamina
+} // namespace cvll

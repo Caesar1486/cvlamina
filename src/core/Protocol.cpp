@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-namespace cvlamina::core {
+namespace cvll::core {
 
 bool Reader::readByte(std::uint8_t& out) {
     if (mOffset >= mData.size()) return false;
@@ -193,4 +193,4 @@ void Writer::writeBlockPos(int protocolVersion, std::array<std::int32_t, 3> cons
     writeVarInt(value[2]);
 }
 
-} // namespace cvlamina::core
+} // namespace cvll::core

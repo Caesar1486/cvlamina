@@ -17,7 +17,7 @@
 #    include <cstdlib>
 #endif
 
-namespace cvlamina {
+namespace cvll {
 
 #ifdef _WIN32
 
@@ -238,4 +238,4 @@ void stopGateway() {}
 
 #endif
 
-} // namespace cvlamina
+} // namespace cvll

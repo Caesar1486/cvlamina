@@ -4,7 +4,7 @@
 #include "core/Protocol.h"
 #include "core/Subchunk.h"
 
-namespace cvlamina::core {
+namespace cvll::core {
 namespace {
 
 using Bytes = std::vector<std::uint8_t>;
@@ -1223,4 +1223,4 @@ std::optional<Bytes> translatePacket(std::string_view              name,
     return w.take();
 }
 
-} // namespace cvlamina::core
+} // namespace cvll::core

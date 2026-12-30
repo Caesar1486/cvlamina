@@ -7,6 +7,10 @@
 - `AvailableCommandsPacket(76)` 1.26 → 1.16.201（419/422）翻译：flags、权限、枚举表、chained subcommands、suffixes、参数 `value_type` / `enum_type`；未知 `value_type` 降级为 `string`，与 CVStone Python 实现在 422 上输出逐字节一致。
 - `tests/core_tests.cpp` 新增 `testAvailableCommands422`，当前共 119 项通过。
 
+### Changed
+
+- 对外名称由 CVLamina 改为 CVLL（LeviLamina 缩写）：安装目录 `mods/CVLL/`、构建目标 `CVLL.dll`、发布包 `CVLL-server-windows-x64.zip`，资源图标同步换成 CVLL。
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
@@ -38,7 +42,7 @@
 
 ## [0.2.1] - 2026-12-25
 
-- 安装目录改为 `mods/CVLamina/`，配置 `mods/CVLamina/config/config.json`，发布包 `CVLamina-server-windows-x64.zip`。
+- 安装目录改为 `mods/CVLL/`，配置 `mods/CVLL/config/config.json`，发布包 `CVLL-server-windows-x64.zip`。
 
 ## [0.2.0] - 2026-12-24
 
@@ -58,7 +62,7 @@
   - 内置网关 `Gateway`：启用时下载 crossversion-raknet-gateway v1.1.1、`npm install`、拉起 `node proxy.js`。
   - 配置：`enabled`、`min_protocol`、`max_protocol`、`gateway_auto_launch`、`gateway_listen_port`、`upstream_port`。
 - 核心单测 `tests/core_tests.cpp` 108 项。
-- GitHub Actions：`windows-latest` 上 xmake + clang-cl + LLVM 22 编译，打 `v*` tag 自动打包 `CVLamina-server-windows-x64.zip` 并发 Release。
+- GitHub Actions：`windows-latest` 上 xmake + clang-cl + LLVM 22 编译，打 `v*` tag 自动打包 `CVLL-server-windows-x64.zip` 并发 Release。
 
 ### Known
 

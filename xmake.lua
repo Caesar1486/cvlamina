@@ -1,4 +1,4 @@
--- CVLamina · LeviLamina native mod
+-- CVLL · LeviLamina native mod
 -- xmake 参数对齐官方模板 LiteLDev/levilamina-mod-template（2026-11）。
 add_rules("mode.debug", "mode.release")
 
@@ -16,7 +16,7 @@ if not has_config("vs_runtime") then
     set_runtimes("MD")
 end
 
-target("CVLamina")
+target("CVLL")
     add_rules("@levibuildscript/linkrule")
     add_rules("@levibuildscript/modpacker", {modVersion = "0.3.0"})
     if is_plat("windows") then

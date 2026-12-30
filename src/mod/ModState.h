@@ -4,7 +4,7 @@
 
 #include <string>
 
-namespace cvlamina {
+namespace cvll {
 
 struct ModConfig {
     bool enabled           = true;
@@ -25,4 +25,4 @@ void rememberSession(std::string const& key, int protocol);
 [[nodiscard]] int  sessionProtocol(std::string const& key); // 0 = 不在表里
 void forgetSession(std::string const& key);
 
-} // namespace cvlamina
+} // namespace cvll

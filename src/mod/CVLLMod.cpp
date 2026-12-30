@@ -1,4 +1,4 @@
-#include "mod/CVLaminaMod.h"
+#include "mod/CVLLMod.h"
 
 #include <filesystem>
 #include <fstream>
@@ -9,7 +9,7 @@
 #include "mod/Hooks.h"
 #include "mod/ModState.h"
 
-namespace cvlamina {
+namespace cvll {
 
 namespace {
 
@@ -52,24 +52,24 @@ void loadConfig(std::filesystem::path const& path) {
     if (!in) return;
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     ModConfig cfg;
-    ModConfig cur = cvlamina::config();
+    ModConfig cur = cvll::config();
     cfg.minProtocol = findInt(text, "min_protocol", cur.minProtocol);
     cfg.maxProtocol = findInt(text, "max_protocol", cur.maxProtocol);
     cfg.gatewayPort = findInt(text, "gateway_listen_port", cur.gatewayPort);
     cfg.upstreamPort = findInt(text, "upstream_port", cur.upstreamPort);
     cfg.enabled = findBool(text, "enabled", cur.enabled);
     cfg.gatewayAutoLaunch = findBool(text, "gateway_auto_launch", cur.gatewayAutoLaunch);
-    cvlamina::setConfig(cfg);
+    cvll::setConfig(cfg);
 }
 
 } // namespace
 
-CVLaminaMod& CVLaminaMod::getInstance() {
-    static CVLaminaMod instance;
+CVLLMod& CVLLMod::getInstance() {
+    static CVLLMod instance;
     return instance;
 }
 
-bool CVLaminaMod::load() {
+bool CVLLMod::load() {
     auto& logger = getSelf().getLogger();
 
     // 首次运行时写一份空配置占位；后续配置项在实现里陆续加。
@@ -90,40 +90,40 @@ bool CVLaminaMod::load() {
     }
     loadConfig(configPath);
 
-    logger.info(std::string{"CVLamina 已载入，目标 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
+    logger.info(std::string{"CVLL 已载入，目标 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
     return true;
 }
 
-bool CVLaminaMod::enable() {
+bool CVLLMod::enable() {
     auto& logger = getSelf().getLogger();
     if (!environmentReady()) {
         logger.error(std::string{"未检测到服务器世界，拒绝启用。需要 LL "} + kTargetLlmLine + " / BDS " + kTargetBds);
         return false;
     }
-    auto const& cfg = cvlamina::config();
+    auto const& cfg = cvll::config();
     if (!cfg.enabled) {
-        logger.info("配置里 enabled=false，CVLamina 不挂钩子");
+        logger.info("配置里 enabled=false，CVLL 不挂钩子");
         return true;
     }
     installHooks();
-    logger.info("CVLamina 已启用：协议区间 " + std::to_string(cfg.minProtocol) + " - " +
+    logger.info("CVLL 已启用：协议区间 " + std::to_string(cfg.minProtocol) + " - " +
                 std::to_string(cfg.maxProtocol) + "，钩子已挂上");
 
     auto gatewayDir = getSelf().getModDir() / "gateway";
     auto log = [](std::string const& msg) {
-        CVLaminaMod::getInstance().getSelf().getLogger().info("[gateway] " + msg);
+        CVLLMod::getInstance().getSelf().getLogger().info("[gateway] " + msg);
     };
     startGateway(gatewayDir, log);
     return true;
 }
 
-bool CVLaminaMod::disable() {
+bool CVLLMod::disable() {
     stopGateway();
     uninstallHooks();
-    getSelf().getLogger().info("CVLamina 已停用");
+    getSelf().getLogger().info("CVLL 已停用");
     return true;
 }
 
-} // namespace cvlamina
+} // namespace cvll
 
-LL_REGISTER_MOD(cvlamina::CVLaminaMod, cvlamina::CVLaminaMod::getInstance());
+LL_REGISTER_MOD(cvll::CVLLMod, cvll::CVLLMod::getInstance());

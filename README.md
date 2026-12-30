@@ -1,6 +1,6 @@
-# CVLamina
+# CVLL
 
-CVLamina 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
+CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上支持 1.16.201（协议 422）客户端。1.16 客户端连 19140，1.26 客户端直连 19132。
 
 核心翻译层已兼容 1.26.70 / 1.26.71（协议 2259）新增字段：Text 参数组 queue、PlaySound 完整附加字段与 Attach Options、AddPlayer 骑乘方块附加块、NetworkSettings SCTP 字节。当前构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60，等 LeviLamina 上游发布 1.26.70+ 对应版本后再切换服务端目标协议。
 
@@ -8,7 +8,7 @@ CVLamina 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上
 
 ## English
 
-**CVLamina — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
+**CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
 1.16.201 clients connect to port 19140, served by [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway), which the mod downloads and starts on enable. 1.26 clients keep using 19132 directly. The mod translates 2225 → 419 packets, rebuilds v8 sub-chunks from the live world, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
 
@@ -50,11 +50,11 @@ MOD 只接管 `min_protocol`–`max_protocol` 区间内的客户端，区间外�
 
 ## 安装
 
-从 [Releases](https://github.com/Caesar1486/cvlamina/releases) 下载 `CVLamina-server-windows-x64.zip`，解压到 `mods/`：
+从 [Releases](https://github.com/Caesar1486/cvlamina/releases) 下载 `CVLL-server-windows-x64.zip`，解压到 `mods/`：
 
 ```
-mods/CVLamina/CVLamina.dll
-mods/CVLamina/manifest.json
+mods/CVLL/CVLL.dll
+mods/CVLL/manifest.json
 ```
 
 或者用 lip（`lip.toml` 已写好）：
@@ -63,11 +63,11 @@ mods/CVLamina/manifest.json
 lip install github.com/Caesar1486/cvlamina
 ```
 
-**网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CVLamina/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
+**网关不用手动装。** MOD 启用时会从网关仓库 Release 下载源码到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
 
 ## 配置
 
-首次加载会在 `mods/CVLamina/config/config.json` 写一份默认配置：
+首次加载会在 `mods/CVLL/config/config.json` 写一份默认配置：
 
 ```json
 {
@@ -93,7 +93,7 @@ lip install github.com/Caesar1486/cvlamina
 
 ## 运行期文件
 
-都在 `mods/CVLamina/gateway/` 下：
+都在 `mods/CVLL/gateway/` 下：
 
 - `proxy.js`、`package.json`、`node_modules/`：下载的网关与依赖。
 - `config.json`：由 MOD 写入，上游端口、监听端口跟 MOD 配置一致。
@@ -135,7 +135,7 @@ xmake f -y -p windows -a x64 -m release --toolchain=clang-cl
 xmake -y
 ```
 
-产物在 `bin/`。不需要本地 Windows：推送后 GitHub Actions 的 `windows-latest` 会编译并上传 artifact，打 `v*` tag 时会自动打包 `CVLamina-server-windows-x64.zip` 并创建 Release。
+产物在 `bin/`。不需要本地 Windows：推送后 GitHub Actions 的 `windows-latest` 会编译并上传 artifact，打 `v*` tag 时会自动打包 `CVLL-server-windows-x64.zip` 并创建 Release。
 
 ## 回归测试
 
@@ -153,13 +153,13 @@ CI、单测和旧客户端实测的结果在 [docs/TESTING.md](docs/TESTING.md)�
 ## 项目结构
 
 ```
-cvlamina/
-  xmake.lua                  xmake 工程（target CVLamina）
+cvll/
+  xmake.lua                  xmake 工程（target CVLL）
   manifest.json              mod manifest
   lip.toml                   lip 包描述
   src/
     mod/
-      CVLaminaMod.h/.cpp mod 入口：配置、启用 / 停用
+      CVLLMod.h/.cpp mod 入口：配置、启用 / 停用
       Hooks.h/.cpp           登录协议号识别、NetworkSystem::send 下行翻译
       ModState.h/.cpp        配置 + 会话表（key = ip:port）
       BlockSampler.h/.cpp    运行时方块采样：rid → 名字 → state116 / legacy id
