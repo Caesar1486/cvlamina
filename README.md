@@ -22,10 +22,10 @@ Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gatew
 
 | 客户端版本 | 协议 | 状态 |
 | --- | --- | --- |
-| 1.26.60 | 2225 | 服务端原生，直连 19132，不翻译 |
-| 1.26.70 / 1.26.71 | 2259 | 经网关 19140，2259 目标端字段已补齐，矩阵通过 |
-| 1.16.201 – 1.26.52 | 422 – 2224 | 经网关 19140，全部正式版本矩阵通过（StartGame + 区块同步） |
-| 1.16.100 | 419 | 经网关 19140；补 1.16.100 客户端 schema 后矩阵通过（登录、StartGame、区块同步） |
+| 1.26.60 | 2225 | 服务端原生，直连 `server-port`（默认 19132），不翻译 |
+| 1.26.70 / 1.26.71 | 2259 | 经网关 `gateway_listen_port`（默认 19140），2259 目标端字段已补齐，矩阵通过 |
+| 1.16.201 – 1.26.52 | 422 – 2224 | 经网关 `gateway_listen_port`，全部正式版本矩阵通过（StartGame + 区块同步） |
+| 1.16.100 | 419 | 经网关 `gateway_listen_port`；补 1.16.100 客户端 schema 后矩阵通过（登录、StartGame、区块同步） |
 
 MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 到 1.26.70 的全部协议）内的客户端，原生 2225 客户端不经过翻译。旧配置里写死的 `max_protocol: 431` 或 `2224` 载入时会自动升到 2259；手动改成其它值时按配置为准。
 
@@ -153,7 +153,7 @@ g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_
 
 ## 实测记录
 
-CI、核心单测和 56 版本模拟客户端矩阵的结果在 [docs/TESTING.md](docs/TESTING.md)。
+CI、核心单测和 57 个正式版本模拟客户端矩阵的结果在 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 项目结构
 

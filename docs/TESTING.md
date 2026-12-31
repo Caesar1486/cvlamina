@@ -12,3 +12,4 @@
 | 1.26.40 / 1.26.45 / 1.26.51 区块同步 | 通过（修复 `xLevelChunk` 对 dst≥2168 补写 blobs count） |
 | 1.26.70 经网关 + 本 MOD | 通过（`max_protocol` 默认放开到 2259，补齐 2259 目标端字段） |
 | 多服务端矩阵（2026-12-31，Actions run 52957108246） | BDS 1.26.20 / 1.26.32 / 1.26.40 / 1.26.51 / 1.26.60 五组各 57/57 通过 |
+| 0.4.2 端口自动跟随（2026-12-31） | `upstream_port = 0` 读取 `server.properties` 的 `server-port` 写入 `mods/CVLL/gateway/config.json`，读不到回退 19132；Windows CI 与核心单测 327 项通过 |
