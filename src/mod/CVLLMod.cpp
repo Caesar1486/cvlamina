@@ -13,9 +13,12 @@ namespace cvll {
 
 namespace {
 
-// LL 和 BDS 是绑定发布的：26.60 线对应 BDS 1.26.60。
-constexpr char const* kTargetLlmLine = "26.60.x";
-constexpr char const* kTargetBds     = "1.26.60";
+// LL 和 BDS 是绑定发布的：默认 26.60 线对应 BDS 1.26.60。
+#ifndef CVLL_BDS_VERSION
+#    define CVLL_BDS_VERSION "1.26.60"
+#endif
+constexpr char const* kTargetLlmLine = "26.x";
+constexpr char const* kTargetBds     = CVLL_BDS_VERSION;
 
 bool environmentReady() { return static_cast<bool>(ll::service::getLevel()); }
 

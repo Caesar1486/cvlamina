@@ -17,6 +17,10 @@
 #    include <cstdlib>
 #endif
 
+#ifndef CVLL_BDS_VERSION
+#    define CVLL_BDS_VERSION "1.26.60"
+#endif
+
 namespace cvll {
 
 #ifdef _WIN32
@@ -78,7 +82,7 @@ void writeGatewayConfig(std::filesystem::path const& dir, ModConfig const& cfg) 
         << "  \"upstream_host\": \"127.0.0.1\",\n"
         << "  \"upstream_port\": " << upstream << ",\n"
         << "  \"downstream_version\": \"1.21.20\",\n"
-        << "  \"upstream_version\": \"1.26.60\",\n"
+        << "  \"upstream_version\": \"" << CVLL_BDS_VERSION << "\",\n"
         << "  \"upstream_transport\": \"nethernet\",\n"
         << "  \"login_protocol\": 712,\n"
         << "  \"auto_restart\": false,\n"

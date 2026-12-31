@@ -17,7 +17,11 @@
 
 namespace cvll::core {
 
-inline constexpr int kSrcVer = 2225; // BDS 1.26.60
+#ifndef CVLL_SRC_PROTOCOL
+#    define CVLL_SRC_PROTOCOL 2225
+#endif
+
+inline constexpr int kSrcVer = CVLL_SRC_PROTOCOL; // 服务端协议号，默认 BDS 1.26.60（2225）
 inline constexpr int kDstVer = 419;  // 1.16.201
 
 struct TranslateCtx {
