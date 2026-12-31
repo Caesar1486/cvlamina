@@ -127,6 +127,14 @@ Client.prototype.connect = function () {
     }
     return w(name, params)
   }
+  const q = this.queue.bind(this)
+  this.queue = (name, params) => {
+    if (name === 'request_network_settings') {
+      logLine({ event: 'upstream_req_net_queue', real, sent: real, options_protocol: this.options?.protocolVersion })
+      params = { ...params, client_protocol: real }
+    }
+    return q(name, params)
+  }
   return origConnect.call(this)
 }
 
