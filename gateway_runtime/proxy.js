@@ -9,6 +9,17 @@
 const fs = require('fs')
 const path = require('path')
 
+const ROOT = __dirname
+const cfgPath = process.env.GATEWAY_CONFIG || path.join(ROOT, 'config.json')
+const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'))
+const logPath = path.join(ROOT, cfg.log_file || 'connections.log')
+function logLine (obj) {
+  const line = JSON.stringify({ ts: new Date().toISOString(), ...obj })
+  fs.appendFileSync(logPath, line + '\n')
+  if (cfg.verbose) console.log('[gateway]', line)
+}
+logLine({ event: 'boot', node: process.version, cwd: ROOT, upstream_transport: cfg.upstream_transport || 'nethernet', upstream_version: cfg.upstream_version || '1.26.60' })
+
 // bedrock-protocol@3.59.0 的 src/relay.js 有两处要补，干净 npm install 的包没有：
 //   1. RelayPlayer 定义了但没导出（只导出 Relay）；
 //   2. 建上游 Client 时版本用的是 this.options.version（下游 1.16），没读 upstreamVersion。
@@ -30,7 +41,8 @@ function patchBedrockProtocol () {
   const sp2 = sp.replace('var des = this.server.deserializer.parsePacketBuffer(packet)', 'var des = this.deserializer.parsePacketBuffer(packet)')
   if (sp2 !== sp) fs.writeFileSync(spfile, sp2)
 }
-patchBedrockProtocol()
+try { patchBedrockProtocol() } catch (e) { logLine({ event: 'patch_error', error: e.stack || String(e) }); throw e }
+logLine({ event: 'patch_ok' })
 
 const { Relay, ping } = require('bedrock-protocol')
 const { Client } = require('bedrock-protocol/src/client')
@@ -84,9 +96,7 @@ function makeAuth (self, opts) {
   }
 }
 
-const ROOT = __dirname
-const cfgPath = process.env.GATEWAY_CONFIG || path.join(ROOT, 'config.json')
-const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'))
+logLine({ event: 'modules_loaded' })
 // 上游认证包必须按上游服务端版本（即 BDS 版本）序列化，不能写死 1.26.60。
 const upstreamVersion = cfg.upstream_version || '1.26.60'
 const upstreamProtocol = Number(Versions[upstreamVersion] || 2225)
@@ -96,13 +106,6 @@ if (!cfg.gateway_enabled) {
   console.log('[gateway] gateway_enabled=false，退出')
   process.exit(0)
 }
-const logPath = path.join(ROOT, cfg.log_file || 'connections.log')
-function logLine (obj) {
-  const line = JSON.stringify({ ts: new Date().toISOString(), ...obj })
-  fs.appendFileSync(logPath, line + '\n')
-  if (cfg.verbose) console.log('[gateway]', line)
-}
-
 // 上游 Client：加密/协议数据仍用 1.26，只把登录协议号改成 422，
 // BDS 的 crossversion 插件会把它改回 2225，并按 422 翻译下行包。
 const origConnect = Client.prototype.connect
@@ -307,39 +310,14 @@ const upstreamDestination = {
 }
 if (upstreamTransport === 'nethernet') upstreamDestination.nethernet = { signalling: 'lan' }
 
-const relay = new Relay({
-  host: cfg.listen_host || '0.0.0.0',
-  port: cfg.listen_port || 19134,
-  version: cfg.downstream_version || '1.16.201',
-  offline: true,
-  upstreamVersion: cfg.upstream_version || '1.26.60',
-  destination: upstreamDestination,
-  logging: !!cfg.packet_log,
-  omitParseErrors: true,
-  raknetBackend: 'jsp-raknet',
-  relayPlayer: GatewayPlayer
-})
-
-relay.on('join', (down, up) => {
-  logLine({ event: 'upstream_join', address: down.connection.address, raknet: Number(down.connection.version || 10),
-    protocol: down._protocol || up.options?.protocolVersion, version: down._clientVersion || up.options?.version, handshake_ms: Date.now() - down._connectedAt,
-    upstream: cfg.upstream_version })
-  const downVersion = down._clientVersion || cfg.downstream_version || '1.16.201'
-  // CVLL 的登录钩子把协议号改回 BDS 原生版本，上游 BDS 按原生布局读包；
-  // 所以发往上游的包必须用原生版本重新编码，不能沿用客户端旧协议布局。
-  up.serializer = createSerializer(upstreamVersion)
-  up.deserializer = createDeserializer(upstreamVersion)
-  up.on('error', (e) => logLine({ event: 'upstream_error', address: down.connection.address, error: e.message }))
-  up.on('close', (r) => logLine({ event: 'upstream_close', address: down.connection.address, reason: String(r || '') }))
-})
-relay.on('error', (e) => logLine({ event: 'relay_error', error: e.stack || String(e) }))
 process.on('uncaughtException', (e) => logLine({ event: 'uncaught', error: e.stack || String(e) }))
 process.on('unhandledRejection', (e) => logLine({ event: 'unhandled', error: String(e) }))
 
 async function startRelay () {
   if (upstreamTransport === 'nethernet') {
     try {
-      const ad = await ping({ transport: 'nethernet', host: cfg.upstream_host || '127.0.0.1', timeout: 10000 })
+      logLine({ event: 'nether_discover_start' })
+      const ad = await ping({ transport: 'nethernet', host: cfg.upstream_host || '127.0.0.1', timeout: 5000 })
       if (ad && ad.networkId != null) {
         upstreamDestination.nethernet.networkId = ad.networkId
         logLine({ event: 'upstream_nether_discovered', networkId: String(ad.networkId), motd: ad.motd, version: ad.gameVersion })
@@ -350,6 +328,33 @@ async function startRelay () {
       logLine({ event: 'upstream_nether_discover_error', error: e.message || String(e) })
     }
   }
+  const relay = new Relay({
+    host: cfg.listen_host || '0.0.0.0',
+    port: cfg.listen_port || 19134,
+    version: cfg.downstream_version || '1.16.201',
+    offline: true,
+    upstreamVersion: cfg.upstream_version || '1.26.60',
+    destination: upstreamDestination,
+    logging: !!cfg.packet_log,
+    omitParseErrors: true,
+    raknetBackend: 'jsp-raknet',
+    relayPlayer: GatewayPlayer
+  })
+
+  relay.on('join', (down, up) => {
+    logLine({ event: 'upstream_join', address: down.connection.address, raknet: Number(down.connection.version || 10),
+      protocol: down._protocol || up.options?.protocolVersion, version: down._clientVersion || up.options?.version, handshake_ms: Date.now() - down._connectedAt,
+      upstream: cfg.upstream_version })
+    const downVersion = down._clientVersion || cfg.downstream_version || '1.16.201'
+    // CVLL 的登录钩子把协议号改回 BDS 原生版本，上游 BDS 按原生布局读包；
+    // 所以发往上游的包必须用原生版本重新编码，不能沿用客户端旧协议布局。
+    up.serializer = createSerializer(upstreamVersion)
+    up.deserializer = createDeserializer(upstreamVersion)
+    up.on('error', (e) => logLine({ event: 'upstream_error', address: down.connection.address, error: e.message }))
+    up.on('close', (r) => logLine({ event: 'upstream_close', address: down.connection.address, reason: String(r || '') }))
+  })
+  relay.on('error', (e) => logLine({ event: 'relay_error', error: e.stack || String(e) }))
+  logLine({ event: 'listen_start', port: cfg.listen_port })
   await relay.listen()
   console.log(`[gateway] listening ${cfg.listen_host || '0.0.0.0'}:${cfg.listen_port || 19134} -> ${cfg.upstream_host || '127.0.0.1'}:${cfg.upstream_port || 19132} (${upstreamTransport})`)
   logLine({ event: 'start', listen: cfg.listen_port, upstream: cfg.upstream_port, upstream_transport: upstreamTransport, downstream: cfg.downstream_version, upstream_version: cfg.upstream_version })
