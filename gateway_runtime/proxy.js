@@ -363,10 +363,10 @@ async function startRelay () {
       protocol: down._protocol || up.options?.protocolVersion, version: down._clientVersion || up.options?.version, handshake_ms: Date.now() - down._connectedAt,
       upstream: cfg.upstream_version })
     const downVersion = down._clientVersion || cfg.downstream_version || '1.16.201'
-    // CVLL 的登录钩子把协议号改回 BDS 原生版本，上游 BDS 按原生布局读包；
-    // 所以发往上游的包必须用原生版本重新编码，不能沿用客户端旧协议布局。
-    up.serializer = createSerializer(upstreamVersion)
-    up.deserializer = createDeserializer(upstreamVersion)
+    // 登录完成后 CVLL 会把下行包翻译成会话的目标协议（1.16–1.26 旧版）布局，
+    // 网关上游从这里起也必须按同一旧版本编解码，和 CVES 的网关保持一致。
+    up.serializer = createSerializer(downVersion)
+    up.deserializer = createDeserializer(downVersion)
     up.on('error', (e) => logLine({ event: 'upstream_error', address: down.connection.address, error: e.message }))
     up.on('close', (r) => logLine({ event: 'upstream_close', address: down.connection.address, reason: String(r || '') }))
   })
