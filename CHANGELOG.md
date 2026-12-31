@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2] - 2026-12-31
+
+### Fixed
+
+- 内置网关端口自动跟随服务端：`upstream_port = 0` 时读取 BDS 工作目录 `server.properties` 的 `server-port` 并写入 `mods/CVLL/gateway/config.json`，读不到才回退 19132；`gateway_listen_port` 可配置为任意可用端口，服务端换端口无需再改 MOD 配置。
+- 多服务端矩阵（BDS 1.26.20 / 1.26.32 / 1.26.40 / 1.26.51 / 1.26.60，对应 LeviLamina 26.20.7 / 26.32.2 / 26.40.6 / 26.51.9 / 26.60.14）每档 57 个正式客户端版本全部通过，共 5 组 57/57（GitHub Actions run 52957108246）。
+
 ## [0.4.1] - 2026-12-31
 
 ### Added

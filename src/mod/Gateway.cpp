@@ -74,8 +74,28 @@ bool udpPortInUse(int port) {
     return used;
 }
 
+int readServerPortFromProperties() {
+    // BDS 的工作目录就是服务端根目录；优先跟随 server.properties 里实际注册的 server-port。
+    std::ifstream in("server.properties");
+    std::string   line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.rfind("server-port=", 0) != 0) continue;
+        try {
+            int port = std::stoi(line.substr(12));
+            if (port > 0 && port < 65536) return port;
+        } catch (...) {
+        }
+    }
+    return 19132;
+}
+
+int resolveUpstreamPort(ModConfig const& cfg) {
+    return cfg.upstreamPort > 0 ? cfg.upstreamPort : readServerPortFromProperties();
+}
+
 void writeGatewayConfig(std::filesystem::path const& dir, ModConfig const& cfg) {
-    int upstream = cfg.upstreamPort > 0 ? cfg.upstreamPort : 19132;
+    int upstream = resolveUpstreamPort(cfg);
     std::ofstream out(dir / "config.json", std::ios::trunc);
     out << "{\n"
         << "  \"gateway_enabled\": true,\n"
@@ -196,7 +216,7 @@ void spawnGateway(std::filesystem::path const& gatewayDir, std::function<void(st
         gProcess.store(pi.hProcess);
         auto const& cfg = config();
         log("网关已启动 pid=" + std::to_string(pi.dwProcessId) + "：旧客户端连 " + std::to_string(cfg.gatewayPort)
-            + "，上游 127.0.0.1:" + std::to_string(cfg.upstreamPort > 0 ? cfg.upstreamPort : 19132));
+            + "，上游 127.0.0.1:" + std::to_string(resolveUpstreamPort(cfg)));
     } else {
         DWORD code = 0;
         GetExitCodeProcess(pi.hProcess, &code);

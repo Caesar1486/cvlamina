@@ -19,7 +19,7 @@ end
 
 target("CVLL")
     add_rules("@levibuildscript/linkrule")
-    add_rules("@levibuildscript/modpacker", {modVersion = "0.4.1"})
+    add_rules("@levibuildscript/modpacker", {modVersion = "0.4.2"})
     if is_plat("windows") then
         add_defines("NOMINMAX", "UNICODE", "_HAS_CXX23=1")
         add_defines("LL_MEMORY_OPERATORS")

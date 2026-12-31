@@ -1,6 +1,6 @@
 # CVLL
 
-CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 1.16.100 到 1.26.70（协议 419–2259）的客户端翻译到当前服务端。旧客户端连 19140，1.26.60 客户端直连 19132。MOD 按登录时记下的会话协议号选择目标版本布局、方块状态表和区块重编码方式。
+CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 1.16.100 到 1.26.70（协议 419–2259）的客户端翻译到当前服务端。旧客户端连内置网关端口（`gateway_listen_port`，默认 19140，可配置），1.26.60 客户端直连服务端端口（默认 19132，可用 `server-port` 自定义）。MOD 按登录时记下的会话协议号选择目标版本布局、方块状态表和区块重编码方式。
 
 当前构建绑定 LeviLamina 26.60.14 / BDS 1.26.60，服务端协议固定为 2225；1.26.70 / 1.26.71 客户端按 2259 目标端字段处理，1.26.60 到 1.26.70 之间的正式版本均已通过模拟客户端矩阵。
 
@@ -10,7 +10,7 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through port 19140 via the gateway runtime bundled with the mod; native 1.26.60 clients keep using 19132 directly. The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Client versions 1.16.100–1.26.70 (57 formal releases) passed the smoke matrix on BDS 1.26.60.
+Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gateway runtime bundled with the mod on `gateway_listen_port` (default 19140, configurable); native 1.26.60 clients connect directly to the server port (default 19132, configurable via `server-port`). The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Client versions 1.16.100–1.26.70 (57 formal releases) passed the smoke matrix on BDS 1.26.60.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -34,8 +34,8 @@ MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 �
 ## 工作方式
 
 ```
-419–2259 旧客户端 ──19140──> 内置网关（按客户端协议动态建会话） ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
-1.26.60 原生客户端 ───────────────────────── 19132 ───────────────────────────> 同上
+419–2259 旧客户端 ──gateway_listen_port──> 内置网关（按客户端协议动态建会话） ──server-port──> BDS 1.26.60 + LeviLamina + 本 MOD
+1.26.60 原生客户端 ─────────────────────────── server-port ───────────────────────────> 同上
 ```
 
 - 网关运行库 1.4.1 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
@@ -67,7 +67,7 @@ mods/CVLL/gateway_runtime/package.json
 lip install github.com/Caesar1486/cvll
 ```
 
-**网关不用手动装。** MOD 自带 `gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。19140 已经有网关在跑时，MOD 不会再起第二个。
+**网关不用手动装。** MOD 自带 `gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140，可改成任意可用端口）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。该端口已经有网关在跑时，MOD 不会再起第二个。
 
 ## 配置
 
@@ -91,7 +91,7 @@ lip install github.com/Caesar1486/cvll
 | `max_protocol` | `2259` | 接管的协议上限 |
 | `gateway_auto_launch` | `true` | 启用时自动拉起网关 |
 | `gateway_listen_port` | `19140` | 旧客户端连的端口 |
-| `upstream_port` | `0` | 网关回连的 BDS 端口，`0` 用 `19132`；服务端换了端口就填上 |
+| `upstream_port` | `0` | 网关回连的 BDS 端口；`0` 自动读取 `server.properties` 的 `server-port` 并写入网关配置，读不到才回退 19132 |
 
 改完重启服务端。
 

@@ -12,7 +12,7 @@ struct ModConfig {
     int  maxProtocol       = 2259; // 1.16–1.26.70 全部客户端协议，含高于本机 BDS 1.26.60(2225) 的 2259
     bool gatewayAutoLaunch = true;  // 启用时自动拉起内置网关
     int  gatewayPort       = 19140; // 旧客户端连的端口
-    int  upstreamPort      = 0;     // 0 = 19132
+    int  upstreamPort      = 0;     // 0 = 自动读取 server.properties 的 server-port
 };
 
 [[nodiscard]] ModConfig const& config();
