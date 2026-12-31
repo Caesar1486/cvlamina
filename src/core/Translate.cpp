@@ -1009,6 +1009,11 @@ bool xAddPlayer(Reader& r, Writer& w, int srcVer, int dstVer) {
                 w.writeFloat(passenger.rotation);
                 w.writeFloat(passenger.rotationLimit);
                 w.writeByte(passenger.emoteType);
+                if (dstVer >= 2259) {
+                    // 1.26.70 骑乘姿态后追加 BlockType(u64) + PackUUID(16B)
+                    static constexpr std::uint8_t kZeros24[24] = {};
+                    w.writeBytes(kZeros24);
+                }
             }
         }
         w.writeString(device);
@@ -1164,7 +1169,11 @@ bool xLevelChunk(Reader& r, Writer& w, int srcVer, int dstVer, TranslateCtx cons
         if (hasLimit) w.writeVarInt(limit);
     }
     w.writeBool(caching);
-    if (caching) {
+    if (dstVer >= 2168) {
+        // 1.26.40 起 blobs 是固定数组（关缓存时也要写 count=0），不能沿用旧版的 switch 省略布局。
+        w.writeUnsignedVarInt(static_cast<std::uint32_t>(blobs.size()));
+        for (auto b : blobs) w.writeI64(b);
+    } else if (caching) {
         w.writeUnsignedVarInt(static_cast<std::uint32_t>(blobs.size()));
         for (auto b : blobs) w.writeI64(b);
     }
@@ -1212,7 +1221,8 @@ Bytes resourcePackStackFor(int ver, std::string const& version) {
     w.writeString(version);
     w.writeI32(0);
     w.writeBool(false);
-    if (ver >= 671) w.writeBool(false); // has editor packs
+    if (ver >= 2259) w.writeByte(0); // editor_pack_types
+    else if (ver >= 671) w.writeBool(false); // has editor packs
     return w.take();
 }
 
