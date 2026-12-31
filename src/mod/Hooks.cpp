@@ -60,6 +60,23 @@ private:
     std::vector<std::uint8_t> mData;
 };
 
+int cvllProtocolFromRequest(::ConnectionRequest& req) {
+    std::string text = req.toString();
+    std::string key = "\"CVLLProtocol\":";
+    auto        pos = text.find(key);
+    if (pos == std::string::npos) return 0;
+    pos += key.size();
+    while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t')) ++pos;
+    int value = 0;
+    bool any = false;
+    while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') {
+        value = value * 10 + (text[pos] - '0');
+        any = true;
+        ++pos;
+    }
+    return any ? value : 0;
+}
+
 bool translateForSession(std::string const& key, ::Packet const& packet, std::vector<std::uint8_t>& out) {
     int const dstVer = sessionProtocol(key);
     if (dstVer == 0) return false;
@@ -172,7 +189,7 @@ LL_TYPE_INSTANCE_HOOK(
         int proto = packet->mClientNetworkVersion;
         int cvllProto = 0;
         if (packet->mConnectionRequest) {
-            cvllProto = packet->mConnectionRequest->getData("CVLLProtocol").asInt(0);
+            cvllProto = cvllProtocolFromRequest(*packet->mConnectionRequest);
         }
         CVLLMod::getInstance().getSelf().getLogger().info(
             "[hook] login proto=" + std::to_string(proto) + " range=" + std::to_string(inRange(proto)) +
