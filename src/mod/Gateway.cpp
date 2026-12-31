@@ -20,6 +20,9 @@
 #ifndef CVLL_BDS_VERSION
 #    define CVLL_BDS_VERSION "1.26.60"
 #endif
+#ifndef CVLL_UPSTREAM_TRANSPORT
+#    define CVLL_UPSTREAM_TRANSPORT "nethernet"
+#endif
 
 namespace cvll {
 
@@ -83,7 +86,7 @@ void writeGatewayConfig(std::filesystem::path const& dir, ModConfig const& cfg) 
         << "  \"upstream_port\": " << upstream << ",\n"
         << "  \"downstream_version\": \"1.21.20\",\n"
         << "  \"upstream_version\": \"" << CVLL_BDS_VERSION << "\",\n"
-        << "  \"upstream_transport\": \"nethernet\",\n"
+        << "  \"upstream_transport\": \"" << CVLL_UPSTREAM_TRANSPORT << "\",\n"
         << "  \"login_protocol\": 712,\n"
         << "  \"auto_restart\": false,\n"
         << "  \"log_file\": \"connections.log\",\n"

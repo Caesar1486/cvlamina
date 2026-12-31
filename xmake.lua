@@ -26,7 +26,9 @@ target("CVLL")
         local bds_ver = os.getenv("CVLL_BDS_VERSION") or "1.26.60"
         local gw_ver = os.getenv("CVLL_GATEWAY_VERSION") or bds_ver
         local src_proto = os.getenv("CVLL_SRC_PROTOCOL") or "2225"
+        local upstream_transport = os.getenv("CVLL_UPSTREAM_TRANSPORT") or "nethernet"
         add_defines(string.format('CVLL_BDS_VERSION="%s"', gw_ver))
+        add_defines(string.format('CVLL_UPSTREAM_TRANSPORT="%s"', upstream_transport))
         add_defines("CVLL_SRC_PROTOCOL=" .. src_proto)
         set_exceptions("none")
         add_cxflags("/EHa", "/utf-8", "/W4", "/w44265", "/w44289", "/w44296", "/w45263",

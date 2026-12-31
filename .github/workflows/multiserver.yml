@@ -15,22 +15,27 @@ jobs:
             ll: '26.60.14'
             proto: 2225
             gwver: '1.26.60'
+            transport: 'nethernet'
           - bds: '1.26.51'
             ll: '26.51.9'
             proto: 2193
             gwver: '1.26.51'
+            transport: 'raknet'
           - bds: '1.26.40'
             ll: '26.40.6'
             proto: 2168
             gwver: '1.26.40'
+            transport: 'raknet'
           - bds: '1.26.32'
             ll: '26.32.2'
             proto: 1001
             gwver: '1.26.30'
+            transport: 'raknet'
           - bds: '1.26.20'
             ll: '26.20.7'
             proto: 975
             gwver: '1.26.20'
+            transport: 'raknet'
     name: BDS ${{ matrix.bds }} + LL ${{ matrix.ll }}
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +56,7 @@ jobs:
           CVLL_BDS_VERSION: ${{ matrix.bds }}
           CVLL_SRC_PROTOCOL: ${{ matrix.proto }}
           CVLL_GATEWAY_VERSION: ${{ matrix.gwver }}
+          CVLL_UPSTREAM_TRANSPORT: ${{ matrix.transport }}
         run: xmake f -y -p windows -a x64 -m release --toolchain=clang-cl
       - name: Build
         env:
@@ -58,6 +64,7 @@ jobs:
           CVLL_BDS_VERSION: ${{ matrix.bds }}
           CVLL_SRC_PROTOCOL: ${{ matrix.proto }}
           CVLL_GATEWAY_VERSION: ${{ matrix.gwver }}
+          CVLL_UPSTREAM_TRANSPORT: ${{ matrix.transport }}
         run: xmake -y
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -109,7 +116,7 @@ jobs:
           $props = $props -replace '(?m)^online-mode=.*$', 'online-mode=false'
           $props = $props -replace '(?m)^white-list=.*$', 'white-list=false'
           $props = $props -replace '(?m)^allow-list=.*$', 'allow-list=false'
-          $props = $props -replace '(?m)^transport=.*$', 'transport=nethernet'
+          $props = $props -replace '(?m)^transport=.*$', 'transport=${{ matrix.transport }}'
           $props = $props -replace '(?m)^server-port=.*$', 'server-port=19132'
           $props = $props -replace '(?m)^server-portv6=.*$', 'server-portv6=19133'
           $props = $props -replace '(?m)^view-distance=.*$', 'view-distance=4'
@@ -173,9 +180,9 @@ jobs:
           )
           $fail = 0
           foreach ($ver in $cases) {
-            $isNative = ($ver -eq '${{ matrix.bds }}')
+            $isNative = ($ver -eq '${{ matrix.bds }}') -or ('${{ matrix.bds }}' -eq '1.26.32' -and $ver -eq '1.26.30')
             $port = if ($isNative) { 19132 } else { 19140 }
-            $transport = if ($isNative) { 'nethernet' } else { 'raknet' }
+            $transport = if ($isNative) { '${{ matrix.transport }}' } else { 'raknet' }
             $label = if ($isNative) { 'Native' } else { 'Gw' }
             $name = $label + ($ver -replace '\.', '')
             Write-Host "=== $ver -> $port ($transport $name) ==="
