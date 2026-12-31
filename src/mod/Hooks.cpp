@@ -28,6 +28,7 @@
 #include "mc/world/level/Tick.h"
 #include "mod/BlockSampler.h"
 #include "mod/ModState.h"
+#include "mod/CVLLMod.h"
 
 namespace cvll {
 namespace {
@@ -146,6 +147,10 @@ LL_TYPE_INSTANCE_HOOK(
     RequestNetworkSettingsPacket const& packet
 ) {
     int proto = packet.mClientNetworkVersion;
+    CVLLMod::getInstance().getSelf().getLogger().info(
+        "[hook] req_net_settings proto=" + std::to_string(proto) + " range=" + std::to_string(inRange(proto)) +
+        " key=" + source.getIPAndPort()
+    );
     if (inRange(proto)) {
         rememberSession(source.getIPAndPort(), proto);
         const_cast<RequestNetworkSettingsPacket&>(packet).mClientNetworkVersion = kSrcVer;
@@ -164,6 +169,10 @@ LL_TYPE_INSTANCE_HOOK(
 ) {
     if (packet) {
         int proto = packet->mClientNetworkVersion;
+        CVLLMod::getInstance().getSelf().getLogger().info(
+            "[hook] login proto=" + std::to_string(proto) + " range=" + std::to_string(inRange(proto)) +
+            " key=" + source.getIPAndPort()
+        );
         if (inRange(proto)) {
             rememberSession(source.getIPAndPort(), proto);
             packet->mClientNetworkVersion = kSrcVer;
