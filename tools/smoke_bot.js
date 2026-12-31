@@ -29,8 +29,6 @@ async function main () {
     compressionAlgorithm: 'deflate',
     compressionLevel: 1,
     compressionThreshold: 256,
-    raknetBackend: 'jsp-raknet',
-    useRaknetWorkers: false,
     skipPing: true
   }
   if (transport === 'nethernet') {

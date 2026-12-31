@@ -18,6 +18,7 @@ function logLine (obj) {
   fs.appendFileSync(logPath, line + '\n')
   if (cfg.verbose) console.log('[gateway]', line)
 }
+global.__cvllGatewayLog = logLine
 logLine({ event: 'boot', node: process.version, cwd: ROOT, upstream_transport: cfg.upstream_transport || 'nethernet', upstream_version: cfg.upstream_version || '1.26.60' })
 
 // bedrock-protocol@3.59.0 的 src/relay.js 有两处要补，干净 npm install 的包没有：
@@ -34,6 +35,9 @@ function patchBedrockProtocol () {
     .replace(/\bthis\.server\.serializer\b/g, 'this.serializer')
   if (!src.includes('options.realProtocol')) {
     src = src.replace('const client = new Client(options)', 'options.realProtocol = ds._protocol\n    const client = new Client(options)')
+  }
+  if (!src.includes('__cvllGLog')) {
+    src = src.replace('const client = new Client(options)', 'const client = new Client(options)\n    const __cvllGLog = (o) => global.__cvllGatewayLog && global.__cvllGatewayLog(o)\n    client.conLog = (...a) => __cvllGLog({ event: \'upstream_client\', msg: a.map(String).join(\' \') })\n    client.on(\'loggingIn\', () => __cvllGLog({ event: \'upstream_logging_in\' }))\n    client.on(\'disconnect\', (p) => __cvllGLog({ event: \'upstream_disconnect_packet\', message: p && p.message }))\n    client.on(\'error\', (e) => __cvllGLog({ event: \'upstream_client_error\', error: e.message }))\n    client.on(\'close\', (r) => __cvllGLog({ event: \'upstream_client_close\', reason: String(r || \'\') }))\n    client.on(\'join\', () => __cvllGLog({ event: \'upstream_client_join\' }))')
   }
   if (src !== raw) fs.writeFileSync(file, src)
   const spfile = require.resolve('bedrock-protocol/src/serverPlayer.js')
@@ -114,7 +118,10 @@ Client.prototype.connect = function () {
   this._realProtocol = real
   const w = this.write.bind(this)
   this.write = (name, params) => {
-    if (name === 'login') params = { ...params, protocol_version: real }
+    if (name === 'login') {
+      logLine({ event: 'upstream_login_write', real, sent: real, options_protocol: this.options?.protocolVersion, transport: this.options?.transport })
+      params = { ...params, protocol_version: real }
+    }
     return w(name, params)
   }
   return origConnect.call(this)
@@ -337,7 +344,6 @@ async function startRelay () {
     destination: upstreamDestination,
     logging: !!cfg.packet_log,
     omitParseErrors: true,
-    raknetBackend: 'jsp-raknet',
     relayPlayer: GatewayPlayer
   })
 
