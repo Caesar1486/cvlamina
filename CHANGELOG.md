@@ -1,11 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-31
 
 ### Added
 
 - 1.16.100–1.16.220（协议 419 / 422 / 428 / 431）多版本客户端支持：按会话协议号动态选择目标布局；新增 `buildStartGameModern`（428–2259 字段逐版本写出）、`ResourcePacksInfo` / `ResourcePackStack` 按目标协议生成、LevelChunk 对 428 / 431 也走 v8 重编码。
-- 随包网关运行库 `gateway_runtime/`（1.3.0）：按客户端实际协议号动态建会话，不再把下游写死 1.16.201 / 422；发布包和 `mods/CVLL/` 一并携带。
+- 随包网关运行库 `gateway_runtime/`（1.4.0）：按客户端实际协议号动态建会话，不再把下游写死 1.16.201 / 422；发布包和 `mods/CVLL/` 一并携带。
 - `AvailableCommandsPacket(76)` 1.26 → 1.16.201（419/422）翻译：flags、权限、枚举表、chained subcommands、suffixes、参数 `value_type` / `enum_type`；未知 `value_type` 降级为 `string`，与 CVStone Python 实现在 422 上输出逐字节一致。
 - `ResourcePacksInfo` 补上 766+（1.21.50 起）的 world_template + texture_packs 新布局，`ResourcePackStack` 在 898+ 只写 resource_packs 段。
 - 核心翻译层的包布局按目标协议补齐（为后续开放 1.17–1.26 客户端做底层准备）：`Text` 685/712/898/924/2259、`Disconnect` 712、`ContainerClose` 685、`Animate` 898/924、`SetEntityMotion` 662、`SetEntityData` 557 properties + 2168 legacy 字节、`MobEffect` 662/818/975、`UpdatePlayerGameType` 671、`NetworkChunkPublisherUpdate` 544、`AddPlayer` 503/534/557/712/776/2225、`CommandOutput` 898/2259；`AvailableCommands` 的参数 value_type 按 422/428/503/527/582/975 六段目标值表重映射；`AddItemEntity` 428+ 按目标版本写 Item 结构（1.16.210+ 不再错用 1.16.100 的 aux 布局）。
@@ -14,12 +14,14 @@
 
 ### Fixed
 
+- 1.26.40（2168）起 `LevelChunkPacket` 的 blobs 数组无条件写出 count 和 hashes，修复 1.26.40/45/51 客户端收到 StartGame 后区块数为 0 的问题；全量 56 版本矩阵每版均同步 113 个区块。
+- `max_protocol` 默认值放开到 2259，1.26.70（2259）客户端进入会话登记；补齐 2259 目标端 ResourcePackStack 的 `editor_pack_types`、AddPlayer 骑乘后的 24 字节 BlockType+PackUUID、Text queue、CommandOutput `raw_message`、PlaySound 延迟与 attach 字段。
 - `gateway_runtime/proxy.js`：上行包（客户端 → BDS）改用原生 1.26 序列化器重新编码，不再按客户端旧协议布局发给 BDS；CVLL 登录钩子已经把会话协议改回 BDS 原生协议，旧布局会在解析阶段错位。
 - `gateway_runtime/proxy.js`：翻译会话（声明协议不等于上游 BDS 协议）不再向 BDS 发送合成的 `PlayerAuthInput`。该包按上游 1.26.x 布局编码，BDS 会按会话声明的旧协议解析并判定非法，导致 1.26.30（1001）这类能解析 StartGame 的客户端进服约 1 秒后被断开；原生协议会话不受影响。
 
 ### Changed
 
-- 配置默认接管区间改为 `min_protocol=419`、`max_protocol=2224`（1.16.100 到 1.26.60 之前）；旧默认 419–431 载入时自动升到 2224。`Hooks.cpp` 按会话表里的客户端协议号翻译。
+- 配置默认接管区间改为 `min_protocol=419`、`max_protocol=2259`（1.16.100 到 1.26.70）；旧默认 419–431 或 419–2224 载入时自动升到 2259。`Hooks.cpp` 按会话表里的客户端协议号翻译。
 - 内置网关生成的默认 `downstream_version` / `login_protocol` 改为 `1.21.20` / `712`（实测可覆盖 1.16–1.26 动态协商）。
 
 - 对外名称由 CVLamina 改为 CVLL（LeviLamina 缩写）：安装目录 `mods/CVLL/`、构建目标 `CVLL.dll`、发布包 `CVLL-server-windows-x64.zip`，资源图标同步换成 CVLL。

@@ -1,16 +1,16 @@
 # CVLL
 
-CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 1.16.100 到 1.26.60 之前的旧协议（419–2224）客户端翻译到当前服务端。旧客户端连 19140，1.26.60 客户端直连 19132。MOD 按登录时记下的会话协议号选择目标版本布局、方块状态表和区块重编码方式。
+CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 1.16.100 到 1.26.70（协议 419–2259）的客户端翻译到当前服务端。旧客户端连 19140，1.26.60 客户端直连 19132。MOD 按登录时记下的会话协议号选择目标版本布局、方块状态表和区块重编码方式。
 
-核心翻译层已兼容 1.26.70 / 1.26.71（协议 2259）新增字段：Text 参数组 queue、PlaySound 完整附加字段与 Attach Options、AddPlayer 骑乘方块附加块、NetworkSettings SCTP 字节。当前构建仍绑定 LeviLamina 26.60.14 / BDS 1.26.60，等 LeviLamina 上游发布 1.26.70+ 对应版本后再切换服务端目标协议。
+当前构建绑定 LeviLamina 26.60.14 / BDS 1.26.60，服务端协议固定为 2225；1.26.70 / 1.26.71 客户端按 2259 目标端字段处理，1.26.60 到 1.26.70 之间的正式版本均已通过模拟客户端矩阵。
 
-和 [CVStone](https://github.com/Caesar1486/cvstone) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
+和 Endstone 版 [CVES](https://github.com/Caesar1486/cves) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
 
 ## English
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-Clients from 1.16.100 up to the previous 1.26 release (protocol 419–2224) connect to port 19140 through the gateway runtime bundled with the mod; native 1.26.60 clients keep using 19132 directly. The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Its core translator already handles the 2259 wire changes (Text queue, PlaySound attach/delay, AddPlayer passenger block fields, NetworkSettings SCTP) so it is ready for the next LeviLamina release.
+Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through port 19140 via the gateway runtime bundled with the mod; native 1.26.60 clients keep using 19132 directly. The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Client versions 1.16.201–1.26.70 (56 formal releases) passed the smoke matrix on BDS 1.26.60.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -23,23 +23,22 @@ Clients from 1.16.100 up to the previous 1.26 release (protocol 419–2224) conn
 | 客户端版本 | 协议 | 状态 |
 | --- | --- | --- |
 | 1.26.60 | 2225 | 服务端原生，直连 19132，不翻译 |
-| 1.26.71 / 1.26.70 | 2259 | 核心翻译层已兼容 2259 字段；实际运行待 LeviLamina 支持 BDS 1.26.70+ |
-| 1.17–1.26.52 及之前 | 440–2224 | 核心翻译层已接入：现代包布局、35 个版本的方块状态表（428–776）与 v8 区块重编码；未真机验收 |
-| 1.16.220 | 431 | 核心单测通过（按 431 状态表重编码、StartGame modern、资源包）；未真机验收 |
-| 1.16.210 | 428 | 核心单测通过（同 431）；未真机验收 |
-| 1.16.201 | 422 | 登录、StartGame 419、资源包、地形 v8、文本 / 玩家 / 实体 / 掉落物、NetworkSettings、经网关挖掘；未真机验收 |
-| 1.16.100 | 419 | 和 422 共用 StartGame 419；核心单测通过 |
+| 1.26.70 / 1.26.71 | 2259 | 经网关 19140，2259 目标端字段已补齐，矩阵通过 |
+| 1.16.201 – 1.26.52 | 422 – 2224 | 经网关 19140，全部正式版本矩阵通过（StartGame + 区块同步） |
+| 1.16.100 | 419 | 核心布局与单测覆盖；不在 bedrock-protocol 的 56 版本矩阵数据源内 |
 
-MOD 接管 `min_protocol`–`max_protocol`（默认 419–2224，即 1.16.100 到 1.26.60 之前的全部旧协议）内的客户端，原生 2225 客户端不经过翻译。1.16 旧配置里写死的 `max_protocol: 431` 载入时会自动升到 2224；手动改成其它值时按配置为准。
+MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 到 1.26.70 的全部协议）内的客户端，原生 2225 客户端不经过翻译。旧配置里写死的 `max_protocol: 431` 或 `2224` 载入时会自动升到 2259；手动改成其它值时按配置为准。
+
+56 个正式版本矩阵覆盖 1.16.201–1.26.70（按 bedrock-protocol 的正式版本表取），每个版本都检查登录、StartGame 和区块同步，结果见 `docs/matrix-1.26.60.txt`。
 
 ## 工作方式
 
 ```
-419–2224 旧客户端 ──19140──> 内置网关（按客户端协议动态建会话） ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
+419–2259 旧客户端 ──19140──> 内置网关（按客户端协议动态建会话） ──19132──> BDS 1.26.60 + LeviLamina + 本 MOD
 1.26.60 原生客户端 ───────────────────────── 19132 ───────────────────────────> 同上
 ```
 
-- 网关运行库随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
+- 网关运行库 1.4.0 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
 - MOD 负责 服务端协议 2225 → 客户端协议（419–431）的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。每个会话保留自己的目标协议号，按 419 / 422 / 428 / 431 分别选择 StartGame 布局、资源包和 LevelChunk 编码。
 
 ## 要求
@@ -78,7 +77,7 @@ lip install github.com/Caesar1486/cvll
 {
   "enabled": true,
   "min_protocol": 419,
-  "max_protocol": 431,
+  "max_protocol": 2259,
   "gateway_auto_launch": true,
   "gateway_listen_port": 19140,
   "upstream_port": 0
@@ -89,7 +88,7 @@ lip install github.com/Caesar1486/cvll
 | --- | --- | --- |
 | `enabled` | `true` | `false` 时不挂钩子 |
 | `min_protocol` | `419` | 接管的协议下限 |
-| `max_protocol` | `431` | 接管的协议上限 |
+| `max_protocol` | `2259` | 接管的协议上限 |
 | `gateway_auto_launch` | `true` | 启用时自动拉起网关 |
 | `gateway_listen_port` | `19140` | 旧客户端连的端口 |
 | `upstream_port` | `0` | 网关回连的 BDS 端口，`0` 用 `19132`；服务端换了端口就填上 |
@@ -131,9 +130,9 @@ lip install github.com/Caesar1486/cvll
 - 旧客户端必须经网关 19140：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
 - 1.16 → 1.26 的上行包由网关处理。
 - 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
-- 支持范围是 419–2224（1.16.100 到 1.26.60 之前的全部旧协议），原生 2225 直通。
+- 支持范围是 419–2259（1.16.100 到 1.26.70），原生 2225 直通；服务端仍绑定 BDS 1.26.60 + LeviLamina 26.60.14，不能换到别的 BDS 版本。
 - 428 以上按目标协议取最近的 `BlockStatesModern.inc` 状态表（428–776，35 个版本、1320 个方块名）；1.17–1.20 的区块裁到 16 个子区块并补 256 字节尾巴，1.21+ 保留 24 个子区块原尾巴；818 以上区块和方块状态原样直通。
-- 全版本真机或模拟客户端进服实测还没做，目前只有 Linux 核心单测（327 项通过）和 Windows CI 构建。
+- 实测为 bedrock-protocol 模拟客户端，不是真机；1.16.100（419）不在 56 版本模拟客户端的数据源里，只有核心单测覆盖。
 
 ## 从源码构建
 
@@ -150,12 +149,12 @@ xmake -y
 
 ```bash
 g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_tests && ./core_tests
-# core_tests: passed=318 failed=0
+# core_tests: passed=327 failed=0
 ```
 
 ## 实测记录
 
-CI、单测和旧客户端实测的结果在 [docs/TESTING.md](docs/TESTING.md)。
+CI、核心单测和 56 版本模拟客户端矩阵的结果在 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 项目结构
 
@@ -181,7 +180,7 @@ cvll/
       BlockIds116.inc        状态表数据
       LegacyIds.inc          方块名 → 1.16 数字 ID（547 条）
       Subchunk.h/.cpp        v9 / v8 子区块 → 1.16 v8
-  tests/core_tests.cpp       核心单测（258 项）
+  tests/core_tests.cpp       核心单测（327 项）
   gateway_runtime/           随包网关运行库（proxy.js + package.json）
   tools/                     gen_block_ids.py / gen_legacy_ids.py 及数据源
   docs/ROADMAP.md            各版本要做的内容
