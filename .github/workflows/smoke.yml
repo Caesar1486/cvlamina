@@ -112,14 +112,11 @@ jobs:
           }
           Write-Host "Gateway ready"
 
-      - name: Install bot dependencies and run join matrix
-        shell: pwsh
-        run: |
           New-Item -ItemType Directory -Force -Path smoke-bot | Out-Null
           Push-Location smoke-bot
           npm init -y | Out-Null
           npm install --no-audit --no-fund bedrock-protocol@3.62.0
-          Copy-Item ..\tools\smoke_bot.js .\smoke_bot.js
+          Copy-Item ..\..\tools\smoke_bot.js .\smoke_bot.js
           Pop-Location
 
           $cases = @(
