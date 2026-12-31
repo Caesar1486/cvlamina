@@ -24,12 +24,27 @@ Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gatew
 | --- | --- | --- |
 | 1.26.60 | 2225 | 服务端原生，直连 `server-port`（默认 19132），不翻译 |
 | 1.26.70 / 1.26.71 | 2259 | 经网关 `gateway_listen_port`（默认 19140），2259 目标端字段已补齐，矩阵通过 |
-| 1.16.201 – 1.26.52 | 422 – 2224 | 经网关 `gateway_listen_port`，全部正式版本矩阵通过（StartGame + 区块同步） |
-| 1.16.100 | 419 | 经网关 `gateway_listen_port`；补 1.16.100 客户端 schema 后矩阵通过（登录、StartGame、区块同步） |
+| 1.16.201 – 1.26.51 | 422 – 2193 | 经网关 `gateway_listen_port`，全部正式版本矩阵通过 |
+| 1.16.100 | 419 | 经网关 `gateway_listen_port`，全部正式版本矩阵通过 |
 
-MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 到 1.26.70 的全部协议）内的客户端，原生 2225 客户端不经过翻译。旧配置里写死的 `max_protocol: 431` 或 `2224` 载入时会自动升到 2259；手动改成其它值时按配置为准。
+MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259）内的客户端；2225 原生客户端不翻译，其余协议经网关和 MOD 翻译。
 
-57 个正式版本矩阵覆盖 1.16.100–1.26.70，每个版本都检查登录、StartGame 和区块同步；1.16.100 先由 `tools/patch_client_116100.js` 补上 bedrock-protocol 客户端 schema，结果见 `docs/matrix-0.4.1.txt`。
+57 个正式版本矩阵覆盖 1.16.100–1.26.70，结果见 `docs/matrix-0.4.1.txt`。
+
+## 各版本处理
+
+| 版本范围 | 协议 | 处理方式 |
+| --- | ---: | --- |
+| 1.16.100–1.16.220 | 419–431 | StartGame 按 419 旧布局或 428+ 现代布局重建，资源包信息按 422 布局返回；区块压回 v8、16 个子区块，使用 554 条 1.16 方块状态表，未知状态回退石头；命令参数按 422 段映射。 |
+| 1.17.0–1.18.30 | 440–503 | 按协议加载对应版本的方块状态表；协议小于 475（1.16.210–1.17.40）裁掉负层、保留 16 个子区块并补 256 字节尾部，1.18 起保留完整子区块；475 起区块头支持 `-2` + u16 highest；503 起 seed 改 i64。 |
+| 1.19.1–1.19.80 | 527–582 | 527 起 StartGame 写入玩家属性 NBT、方块注册校验和世界模板 UUID，PlayerAction 增加 result_pos；544/567/582 起补玩家皮肤、表情静音和方块网络 ID 哈希开关；命令参数按 527/582 段映射。 |
+| 1.20.0–1.20.80 | 589–671 | 589 起补 server_controlled_sound；594（1.20.10）起启用链式命令字段和权限字段；618 起资源包信息带 CDN 计数；649 起 LevelChunk 增加 dimension_id；671 起 StartGame 补 hardcore 和编辑器世界类型。 |
+| 1.21.0–1.21.60 | 685–776 | 685 起 StartGame 补 serverId、worldId、scenarioId；712 起 Link 增加 angular；766（1.21.50）起资源包信息换新布局；776（1.21.60）起不再写 itemstates，AddPlayer 增加 verticalFly。 |
+| 1.21.70–1.21.130 | 786–898 | 818（1.21.80）起不再重映射方块状态表，旧物品结构转换截止到 818；827–860（1.21.100–1.21.124）补 tick_death_systems；898（1.21.130）起命令权限改字符串、去掉 enum_type，Text、命令输出和资源包栈按 898 布局处理。 |
+| 1.26.0–1.26.30 | 924–1001 | 924 起 StartGame 补 server_join_info，Text 按 924 布局；944（1.26.10）起 BlockPos 的 y 改 zigzag32；975 起命令参数表更新；1001（1.26.30）补编辑器连接策略和聊天日志字段。 |
+| 1.26.40–1.26.51 | 2168–2193 | 2168 起 ResourcePackClientResponse 改新布局，LevelChunk 的 highest 改 bool + varint、blobs 改必写数组，EntityMetadata 带 legacy 标记，ItemV4 使用新结构；2169 起 PlayerAuthInput 按新布局处理；2193（1.26.51）按客户端协议布局单独序列化 PlayerAuthInput。 |
+| 1.26.60–1.26.70 | 2225–2259 | 2225 起 LevelChunk 补 client_biome_update，AddPlayer 补骑乘姿态；2259（1.26.70）起 Text 补 queue 字段，AddPlayer 骑乘姿态后补 BlockType + PackUUID，NetworkSettings 和 CommandOutput 按 2259 布局处理。 |
+
 
 ## 工作方式
 
@@ -39,7 +54,7 @@ MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 �
 ```
 
 - 网关运行库 1.4.1 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
-- MOD 负责 服务端协议 2225 → 客户端协议（419–431）的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。每个会话保留自己的目标协议号，按 419 / 422 / 428 / 431 分别选择 StartGame 布局、资源包和 LevelChunk 编码。
+- MOD 负责服务端协议 2225 到客户端协议（419–2259）的包翻译、地形重编码和挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。每个会话保留自己的目标协议号，按协议版本选择对应的 StartGame 布局、资源包和 LevelChunk 编码。
 
 ## 要求
 
@@ -105,17 +120,23 @@ lip install github.com/Caesar1486/cvll
 - `gateway.out`：`node proxy.js` 的 stdout / stderr。
 - `npm.log`：首次 `npm install` 的输出。
 
-## 1.16 地形
+## 地形与方块
 
-1.16.201 的世界高度是 0–255，BDS 1.26.60 是 -64–319。区块重编码（`src/core/Subchunk.cpp`）做三件事：
+1.16.100–1.16.220 的世界高度是 0–255，BDS 1.26.60 是 -64–319。区块重编码（`src/core/Subchunk.cpp`）按目标协议处理：
 
-- 1.26 的 v9 / v8 子区块调色板里是网络运行时 id，要换成 1.16 的 block state id。表（`BlockIds116.inc`，554 条，带 1.26 → 1.16 的名字别名）里没有的，按调色板项在子区块里首个出现位置算出世界坐标，用 `BlockSource::getBlock` 读一个真实方块拿名字，再查表。
-- 索引位流、分层、生物群系尾巴原样保留，只动调色板，子区块版本 9 → 8。
-- 调色板里出现 1.16 不认识的 state 时，`LevelChunk` 整块 data 置空交给上层回退。
+- 1.16 使用 554 条方块状态表（`BlockIds116.inc`，带 1.26 → 1.16 的名字别名），把 v9 / v8 子区块转成 v8、16 个子区块；表里没有的方块按调色板项在子区块里首个出现位置算出世界坐标，用 `BlockSource::getBlock` 读取真实方块后查表，查不到替换为石头。
+- 协议小于 475（1.16.210–1.17.40）裁掉负层并保留 16 个子区块，补 256 字节尾部；1.18 起保留完整子区块和原尾部。
+- 1.16.210–1.21.60 使用 35 张版本状态表（`BlockStatesModern.inc`，428–776，1320 个方块名）重写调色板；1.21.80（818）起服务端与客户端方块运行时 ID 同代，不再重映射，按原 palette 输出。
 
-## 1.16 包覆盖
+## 包翻译与版本分支
 
-`src/core/Translate.cpp` 里 1.26 → 419 的包（约 33 个）：
+`src/core/Translate.cpp` 按目标协议分派各包：
+
+- `Text` 按 685 / 712 / 898 / 924 / 2259 分支；`CommandOutput`、`AvailableCommands` 按 448 / 594 / 898 分支；`AvailableCommands` 的参数 `value_type` 按 422 / 428 / 503 / 527 / 582 / 975 六段映射。
+- `AddPlayer` 按 534 / 557 / 712 / 776 / 2225 / 2259 分支；`Link` 从 712 起带 `angular`；`EntityMetadata` 从 2168 起带 `legacy` 字节；`NetworkSettings` 在 2259 补 `sctp`。
+- `StartGame` 按 419 旧布局和 428–2259 各版本字段重写；`LevelChunk` 按协议处理子区块、尾巴和 `blobs`；1.21.60（776）起不写 `itemstates`。
+
+以 419 目标端为例，覆盖的包（约 33 个）：
 
 `PlayStatus`、`Disconnect`、`Text`、`AvailableCommands`（1.26 → 419 命令树）、`CommandOutput`（1.26 命令输出 → 419 布局）、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
 
@@ -127,11 +148,10 @@ lip install github.com/Caesar1486/cvll
 
 ## 已知限制
 
-- 旧客户端必须经网关 19140：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
+- 旧客户端必须经网关（默认 19140）：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
 - 1.16 → 1.26 的上行包由网关处理。
 - 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
-- 支持范围是 419–2259（1.16.100 到 1.26.70），原生 2225 直通；服务端仍绑定 BDS 1.26.60 + LeviLamina 26.60.14，不能换到别的 BDS 版本。
-- 428 以上按目标协议取最近的 `BlockStatesModern.inc` 状态表（428–776，35 个版本、1320 个方块名）；1.17–1.20 的区块裁到 16 个子区块并补 256 字节尾巴，1.21+ 保留 24 个子区块原尾巴；818 以上区块和方块状态原样直通。
+- 支持范围是 419–2259（1.16.100 到 1.26.70），原生 2225 直通；当前构建绑定 BDS 1.26.60 + LeviLamina 26.60.14。
 
 ## 从源码构建
 
@@ -151,9 +171,13 @@ g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_
 # core_tests: passed=327 failed=0
 ```
 
-## 实测记录
+## 测试记录
 
-CI、核心单测和 57 个正式版本模拟客户端矩阵的结果在 [docs/TESTING.md](docs/TESTING.md)。
+- 客户端：1.16.100–1.26.70 共 57 个正式版本全部通过。
+- 多服务端：BDS 1.26.20 / 1.26.32 / 1.26.40 / 1.26.51 / 1.26.60 五组，每组 57/57 通过。
+- 核心单测 327 项通过。
+
+详细记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 项目结构
 
