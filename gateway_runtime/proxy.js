@@ -191,10 +191,8 @@ class GatewayPlayer extends RelayPlayer {
 
   _pumpAuth () {
     if (!this._rid) return
-    // 合成的 PlayerAuthInput 按上游 BDS 版本（1.26.x）编码；会话声明的是旧协议时
-    // BDS 会按声明协议解析并判定包体非法，连接在进服约 1 秒后被直接断开。
-    // 只给原生协议会话发送，旧协议客户端的进服与区块同步不依赖这个包。
-    if (this._protocol && this._protocol !== upstreamProtocol) return
+    // 合成的 PlayerAuthInput 按上游 BDS 版本（1.26.x）编码；CVLL 会话标记只影响下行翻译，
+    // 上行 BDS 始终按 1.26 原生协议收包，所以旧协议会话同样要发送原生认证包。
     let action = null
     let block = null
     let face = 0

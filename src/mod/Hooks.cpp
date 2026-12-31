@@ -28,7 +28,6 @@
 #include "mc/world/level/Tick.h"
 #include "mod/BlockSampler.h"
 #include "mod/ModState.h"
-#include "mod/CVLLMod.h"
 
 namespace cvll {
 namespace {
@@ -160,10 +159,6 @@ LL_TYPE_INSTANCE_HOOK(
     RequestNetworkSettingsPacket const& packet
 ) {
     int proto = packet.mClientNetworkVersion;
-    CVLLMod::getInstance().getSelf().getLogger().info(
-        "[hook] req_net_settings proto=" + std::to_string(proto) + " range=" + std::to_string(inRange(proto)) +
-        " key=" + source.getIPAndPort()
-    );
     if (inRange(proto)) {
         // 网关上游握手阶段仍按 1.26 原生布局读 NetworkSettings，不能太早把会话标成旧协议；
         // 等 Login 包到达再登记，从 play_status/StartGame 起才翻译下行包。
@@ -187,10 +182,6 @@ LL_TYPE_INSTANCE_HOOK(
         if (packet->mConnectionRequest) {
             cvllProto = cvllProtocolFromRequest(*packet->mConnectionRequest);
         }
-        CVLLMod::getInstance().getSelf().getLogger().info(
-            "[hook] login proto=" + std::to_string(proto) + " range=" + std::to_string(inRange(proto)) +
-            " cvll=" + std::to_string(cvllProto) + " key=" + source.getIPAndPort()
-        );
         if (inRange(cvllProto)) {
             // 网关以 1.26 原生包登录（ConnectionRequest 已按 1.26 解析完成），
             // 目标旧协议放在 CVLLProtocol 里，仅用于下行翻译。
