@@ -348,12 +348,14 @@ async function startRelay () {
       protocol: down._protocol || up.options?.protocolVersion, version: down._clientVersion || up.options?.version, handshake_ms: Date.now() - down._connectedAt,
       upstream: cfg.upstream_version })
     const downVersion = down._clientVersion || cfg.downstream_version || '1.16.201'
-    // 登录完成后 CVLL 会把下行包翻译成会话的目标协议（1.16–1.26 旧版）布局，
-    // 网关上游从这里起也必须按同一旧版本编解码，和 CVES 的网关保持一致。
-    up.serializer = createSerializer(downVersion)
+    // 下行：CVLL 已翻译成目标旧协议布局，所以上游必须用旧协议反序列化。
+    // 上行：BDS 1.26 按原生布局收包，所以客户端发来的包一律用 1.26 原生序列化器重编码。
+    up.serializer = createSerializer(upstreamVersion)
     up.deserializer = createDeserializer(downVersion)
     up.on('error', (e) => logLine({ event: 'upstream_error', address: down.connection.address, error: e.message }))
     up.on('close', (r) => logLine({ event: 'upstream_close', address: down.connection.address, reason: String(r || '') }))
+    up.on('disconnect', (p) => logLine({ event: 'upstream_disconnect', address: down.connection.address, message: p && (p.message || p) }))
+    up.on('kick', (p) => logLine({ event: 'upstream_kick', address: down.connection.address, message: p && (p.message || p) }))
   })
   relay.on('error', (e) => logLine({ event: 'relay_error', error: e.stack || String(e) }))
   logLine({ event: 'listen_start', port: cfg.listen_port })
