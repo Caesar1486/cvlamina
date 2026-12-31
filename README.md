@@ -1,16 +1,16 @@
 # CVLL
 
-CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 1.16.100 到 1.26.70（协议 419–2259）的客户端翻译到当前服务端。旧客户端连内置网关端口（`gateway_listen_port`，默认 19140，可配置），1.26.60 客户端直连服务端端口（默认 19132，可用 `server-port` 自定义）。MOD 按登录时记下的会话协议号选择目标版本布局、方块状态表和区块重编码方式。
+CVLL 是 LeviLamina 原生 C++ MOD，为 BDS 1.26.60（协议 2225）提供旧版 Bedrock 客户端兼容支持，覆盖 1.16.100 到 1.26.70（协议 419–2259）。旧协议客户端通过 MOD 内置网关端口（`gateway_listen_port`，默认 19140，可配置）接入，1.26.60 客户端直接连接服务端端口（默认 19132，可通过 `server-port` 修改）。MOD 根据登录会话的协议号选择对应的目标版本布局、方块状态表和区块重编码方式。
 
-当前构建绑定 LeviLamina 26.60.14 / BDS 1.26.60，服务端协议固定为 2225；1.26.70 / 1.26.71 客户端按 2259 目标端字段处理，1.26.60 到 1.26.70 之间的正式版本均已通过模拟客户端矩阵。
+当前构建绑定 LeviLamina 26.60.14 / BDS 1.26.60，服务端协议为 2225。1.26.70 / 1.26.71 客户端按 2259 目标端字段处理；1.16.100–1.26.70 共 57 个正式客户端版本均通过矩阵测试。
 
-和 Endstone 版 [CVES](https://github.com/Caesar1486/cves) 对应：下行包翻译、地形 v8 重编码、挖方块都在 MOD 里用 C++ 写，旧客户端那侧走 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway)。
+与 Endstone 版 [CVES](https://github.com/Caesar1486/cves) 对应：下行包翻译、地形 v8 重编码和挖方块由 MOD 内的 C++ 实现，旧协议客户端一侧由 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway) 处理。
 
 ## English
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gateway runtime bundled with the mod on `gateway_listen_port` (default 19140, configurable); native 1.26.60 clients connect directly to the server port (default 19132, configurable via `server-port`). The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Client versions 1.16.100–1.26.70 (57 formal releases) passed the smoke matrix on BDS 1.26.60.
+Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gateway bundled with the mod on `gateway_listen_port` (default 19140, configurable); native 1.26.60 clients connect directly to the server port (default 19132, configurable via `server-port`). The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. All 57 formal client releases from 1.16.100 to 1.26.70 passed the test matrix, including five BDS server versions from 1.26.20 to 1.26.60.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -20,24 +20,21 @@ Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gatew
 
 ## 支持的版本
 
-| 客户端版本 | 协议 | 状态 |
+| 客户端版本 | 协议 | 接入方式 |
 | --- | --- | --- |
-| 1.26.60 | 2225 | 服务端原生，直连 `server-port`（默认 19132），不翻译 |
-| 1.26.70 / 1.26.71 | 2259 | 经网关 `gateway_listen_port`（默认 19140），2259 目标端字段已补齐，矩阵通过 |
-| 1.16.201 – 1.26.51 | 422 – 2193 | 经网关 `gateway_listen_port`，全部正式版本矩阵通过 |
-| 1.16.100 | 419 | 经网关 `gateway_listen_port`，全部正式版本矩阵通过 |
+| 1.16.100–1.26.51 | 419–2193 | 网关接入 |
+| 1.26.60 | 2225 | 服务端直连 |
+| 1.26.70 / 1.26.71 | 2259 | 网关接入 |
 
-MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259）内的客户端；2225 原生客户端不翻译，其余协议经网关和 MOD 翻译。
-
-57 个正式版本矩阵覆盖 1.16.100–1.26.70，结果见 `docs/matrix-0.4.1.txt`。
+`min_protocol` 和 `max_protocol` 默认覆盖 419–2259。2225 客户端直连不翻译，其余协议经网关和 MOD 翻译。网关监听 `gateway_listen_port`（默认 19140），服务端监听 `server-port`（默认 19132）。1.16.100–1.26.70 共 57 个正式版本的矩阵结果见 `docs/matrix-0.4.1.txt`。
 
 ## 各版本处理
 
-| 版本范围 | 协议 | 处理方式 |
+| 版本范围 | 协议 | 处理内容 |
 | --- | ---: | --- |
-| 1.16.100–1.16.220 | 419–431 | StartGame 按 419 旧布局或 428+ 现代布局重建，资源包信息按 422 布局返回；区块压回 v8、16 个子区块，使用 554 条 1.16 方块状态表，未知状态回退石头；命令参数按 422 段映射。 |
-| 1.17.0–1.18.30 | 440–503 | 按协议加载对应版本的方块状态表；协议小于 475（1.16.210–1.17.40）裁掉负层、保留 16 个子区块并补 256 字节尾部，1.18 起保留完整子区块；475 起区块头支持 `-2` + u16 highest；503 起 seed 改 i64。 |
-| 1.19.1–1.19.80 | 527–582 | 527 起 StartGame 写入玩家属性 NBT、方块注册校验和世界模板 UUID，PlayerAction 增加 result_pos；544/567/582 起补玩家皮肤、表情静音和方块网络 ID 哈希开关；命令参数按 527/582 段映射。 |
+| 1.16.100–1.16.220 | 419–431 | StartGame 按 419 旧布局或 428+ 布局重建，资源包信息按 422 布局返回；区块重编码为 v8、16 个子区块，使用 554 条 1.16 方块状态表，未收录状态回退为石头；命令参数按 422 分段映射。 |
+| 1.17.0–1.18.30 | 440–503 | 按协议加载对应版本的方块状态表；协议低于 475（1.16.210–1.17.40）时裁掉负层，保留 16 个子区块并补 256 字节尾部，1.18 起保留完整子区块；475 起区块头支持 `-2` + u16 highest；503 起 seed 改为 i64。 |
+| 1.19.1–1.19.80 | 527–582 | 527 起 StartGame 写入玩家属性 NBT、方块注册校验和世界模板 UUID，PlayerAction 增加 result_pos；544/567/582 起补玩家皮肤、表情静音和方块网络 ID 哈希开关；命令参数按 527/582 分段映射。 |
 | 1.20.0–1.20.80 | 589–671 | 589 起补 server_controlled_sound；594（1.20.10）起启用链式命令字段和权限字段；618 起资源包信息带 CDN 计数；649 起 LevelChunk 增加 dimension_id；671 起 StartGame 补 hardcore 和编辑器世界类型。 |
 | 1.21.0–1.21.60 | 685–776 | 685 起 StartGame 补 serverId、worldId、scenarioId；712 起 Link 增加 angular；766（1.21.50）起资源包信息换新布局；776（1.21.60）起不再写 itemstates，AddPlayer 增加 verticalFly。 |
 | 1.21.70–1.21.130 | 786–898 | 818（1.21.80）起不再重映射方块状态表，旧物品结构转换截止到 818；827–860（1.21.100–1.21.124）补 tick_death_systems；898（1.21.130）起命令权限改字符串、去掉 enum_type，Text、命令输出和资源包栈按 898 布局处理。 |
@@ -45,16 +42,16 @@ MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259）内的客户端
 | 1.26.40–1.26.51 | 2168–2193 | 2168 起 ResourcePackClientResponse 改新布局，LevelChunk 的 highest 改 bool + varint、blobs 改必写数组，EntityMetadata 带 legacy 标记，ItemV4 使用新结构；2169 起 PlayerAuthInput 按新布局处理；2193（1.26.51）按客户端协议布局单独序列化 PlayerAuthInput。 |
 | 1.26.60–1.26.70 | 2225–2259 | 2225 起 LevelChunk 补 client_biome_update，AddPlayer 补骑乘姿态；2259（1.26.70）起 Text 补 queue 字段，AddPlayer 骑乘姿态后补 BlockType + PackUUID，NetworkSettings 和 CommandOutput 按 2259 布局处理。 |
 
-
 ## 工作方式
 
 ```
-419–2259 旧客户端 ──gateway_listen_port──> 内置网关（按客户端协议动态建会话） ──server-port──> BDS 1.26.60 + LeviLamina + 本 MOD
-1.26.60 原生客户端 ─────────────────────────── server-port ───────────────────────────> 同上
+网关客户端（419–2259）── gateway_listen_port ──> 内置网关 ── server-port ──> BDS 1.26.60 + LeviLamina + CVLL
+原生客户端（2225）    ─────────────────────────── server-port ───────────────────> 同上
 ```
 
-- 网关运行库 1.4.1 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
-- MOD 负责服务端协议 2225 到客户端协议（419–2259）的包翻译、地形重编码和挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。每个会话保留自己的目标协议号，按协议版本选择对应的 StartGame 布局、资源包和 LevelChunk 编码。
+- 网关运行库 1.4.1 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并执行 `npm install`。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
+- MOD 负责将服务端 2225 协议翻译到客户端目标协议（419–2259），以及地形重编码和挖方块处理。下行翻译通过 `NetworkSystem::send` 钩子覆盖单发、群发和广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 中识别协议号并改回 2225。每个会话保存目标协议号，按协议版本选择对应的 StartGame 布局、资源包和 LevelChunk 编码。
+- 1.16 的 `PlayerAction` 直发 BDS 会触发输入校验 `kicked_for_exploit(56)` 断线，因此由网关合成 `PlayerAuthInput`。MOD 处理带 `block_action` 的 `PlayerAuthInput` 时校验目标与玩家距离，超过 6 格拒绝，通过后执行破坏并生成掉落物。
 
 ## 要求
 
@@ -63,7 +60,7 @@ MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259）内的客户端
 | LeviLamina | 26.60.x（和 BDS 1.26.60 绑定） |
 | BDS | 1.26.60 |
 | 平台 | Windows x64 |
-| 运行期 | Node.js 22+（内置网关用，没装的话旧客户端连不上） |
+| 运行期 | Node.js 22+（内置网关运行需要） |
 
 ## 安装
 
@@ -82,7 +79,7 @@ mods/CVLL/gateway_runtime/package.json
 lip install github.com/Caesar1486/cvll
 ```
 
-**网关不用手动装。** MOD 自带 `gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/`，`npm install`，然后在 `gateway_listen_port`（默认 19140，可改成任意可用端口）起 `node proxy.js`。机器上没有 Node.js 时日志里会写一行提示，旧客户端就需要照网关仓库的 README 手动起一个。该端口已经有网关在跑时，MOD 不会再起第二个。
+网关由 MOD 自动部署，无需手动安装。MOD 自带 `gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/`，执行 `npm install`，然后在 `gateway_listen_port`（默认 19140，可修改为任意可用端口）启动 `node proxy.js`。未检测到 Node.js 时日志会给出提示，可按网关仓库的 README 手动启动；检测到该端口已有网关运行时不重复启动。
 
 ## 配置
 
@@ -122,11 +119,11 @@ lip install github.com/Caesar1486/cvll
 
 ## 地形与方块
 
-1.16.100–1.16.220 的世界高度是 0–255，BDS 1.26.60 是 -64–319。区块重编码（`src/core/Subchunk.cpp`）按目标协议处理：
+1.16.100–1.16.220 的世界高度为 0–255，BDS 1.26.60 为 -64–319。子区块重编码（`src/core/Subchunk.cpp`）按目标协议处理：
 
-- 1.16 使用 554 条方块状态表（`BlockIds116.inc`，带 1.26 → 1.16 的名字别名），把 v9 / v8 子区块转成 v8、16 个子区块；表里没有的方块按调色板项在子区块里首个出现位置算出世界坐标，用 `BlockSource::getBlock` 读取真实方块后查表，查不到替换为石头。
-- 协议小于 475（1.16.210–1.17.40）裁掉负层并保留 16 个子区块，补 256 字节尾部；1.18 起保留完整子区块和原尾部。
-- 1.16.210–1.21.60 使用 35 张版本状态表（`BlockStatesModern.inc`，428–776，1320 个方块名）重写调色板；1.21.80（818）起服务端与客户端方块运行时 ID 同代，不再重映射，按原 palette 输出。
+- 1.16：使用 554 条方块状态表（`BlockIds116.inc`，带 1.26 → 1.16 的名称别名），将 v9 / v8 子区块转换为 v8、16 个子区块。表中没有的方块，按调色板项在子区块内首次出现的位置计算世界坐标，通过 `BlockSource::getBlock` 读取真实方块后查表；查不到则回退为石头。
+- 协议低于 475（1.16.210–1.17.40）：裁掉负层，保留 16 个子区块并补 256 字节尾部；1.18 起保留完整子区块和原尾部。
+- 1.16.210–1.21.60：使用 35 张版本状态表（`BlockStatesModern.inc`，428–776，1320 个方块名）重写调色板；1.21.80（818）起服务端与客户端方块运行时 ID 同代，不再重映射，原样输出调色板。
 
 ## 包翻译与版本分支
 
@@ -134,24 +131,27 @@ lip install github.com/Caesar1486/cvll
 
 - `Text` 按 685 / 712 / 898 / 924 / 2259 分支；`CommandOutput`、`AvailableCommands` 按 448 / 594 / 898 分支；`AvailableCommands` 的参数 `value_type` 按 422 / 428 / 503 / 527 / 582 / 975 六段映射。
 - `AddPlayer` 按 534 / 557 / 712 / 776 / 2225 / 2259 分支；`Link` 从 712 起带 `angular`；`EntityMetadata` 从 2168 起带 `legacy` 字节；`NetworkSettings` 在 2259 补 `sctp`。
-- `StartGame` 按 419 旧布局和 428–2259 各版本字段重写；`LevelChunk` 按协议处理子区块、尾巴和 `blobs`；1.21.60（776）起不写 `itemstates`。
+- `StartGame` 按 419 旧布局和 428–2259 各版本字段重写；`LevelChunk` 按协议处理子区块、尾部和 `blobs`；1.21.60（776）起不写 `itemstates`。
 
-以 419 目标端为例，覆盖的包（约 33 个）：
+419 目标端覆盖 42 个包：
 
-`PlayStatus`、`Disconnect`、`Text`、`AvailableCommands`（1.26 → 419 命令树）、`CommandOutput`（1.26 命令输出 → 419 布局）、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`LevelEvent`、`PlaySound`、`Respawn`、`ContainerClose`、`SetSpawnPosition`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`SetHealth`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetCommandsEnabled`、`SetDefaultGameType`、`SetEntityLink`、`ModalFormRequest`、`ShowCredits`、`SetEntityData`（去 legacy 字节）、`UpdateBlock`（mapBlockState）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
+- **基础状态**：`PlayStatus`、`Disconnect`、`SetTime`、`SetDifficulty`、`ChunkRadiusUpdated`、`SetPlayerGameType`、`Respawn`、`SetSpawnPosition`、`SetCommandsEnabled`、`SetDefaultGameType`、`ShowCredits`、`SetHealth`、`UpdatePlayerGameType`、`NetworkChunkPublisherUpdate`。
+- **聊天与命令**：`Text`、`AvailableCommands`（1.26 → 419 命令树）、`CommandOutput`（1.26 命令输出 → 419 布局）、`ModalFormRequest`。
+- **实体与玩家**：`ContainerClose`、`MovePlayer`（带 tick）、`TakeItemEntity`、`Animate`、`BlockEvent`、`ContainerOpen`、`ContainerSetData`、`PlayerAction`、`SetEntityMotion`、`SetEntityLink`、`SetEntityData`（去 legacy 字节）、`RemoveActor`、`SetActorMotion`、`MobEffect`、`BlockPickRequest`、`SetLastHurtBy`、`AddItemEntity`（ItemV4 → 旧结构，mapItemId）、`AddPlayer`。
+- **世界与方块**：`LevelEvent`、`PlaySound`、`UpdateBlock`（mapBlockState）、`LevelChunk`、`ResourcePacksInfo`（422）、`ResourcePackStack`（419）。
 
+关键包处理：
 
-
-- `StartGame`：读 1.26 的头部，合成 419 结构（LevelSettings、spawn + 64、gamemode 5 → 0 兜底、current_tick 取 `Level::getCurrentTick().tickID`、空 block properties / item definitions）。
-- `AddItemEntity`：1.26 的 ItemV4 换成 1.16 的旧物品结构，网络 id 用 `LegacyIds.inc`（547 条 名字 → 1.16 数字 ID）换算，运行时 id 先经 `BlockSampler` 拿名字再查表。
+- `StartGame`：读取 1.26 StartGame 头部并合成 419 结构，包括 LevelSettings、spawn + 64、gamemode（5 按 0 兜底写入）、current_tick（取 `Level::getCurrentTick().tickID`）、空 block properties 和 item definitions。
+- `AddItemEntity`：将 1.26 的 ItemV4 转成 1.16 旧物品结构；网络 ID 通过 `LegacyIds.inc`（547 条名称 → 1.16 数字 ID）换算，运行时 ID 先经 `BlockSampler` 取得名称再查表。
 - `UpdateBlock`：方块运行时哈希 → 1.16 state id。
 
 ## 已知限制
 
-- 旧客户端必须经网关（默认 19140）：1.16 的 `PlayerAction` 直发 BDS 会被 1.26 的输入校验以 `kicked_for_exploit(56)` 断开，由网关合成 `PlayerAuthInput`。MOD 收到带 `block_action` 的 `PlayerAuthInput` 后先校验距离（> 6 格拒绝），再执行破坏并生成掉落物。
-- 1.16 → 1.26 的上行包由网关处理。
-- 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
-- 支持范围是 419–2259（1.16.100 到 1.26.70），原生 2225 直通；当前构建绑定 BDS 1.26.60 + LeviLamina 26.60.14。
+- 旧协议客户端必须经网关（默认 19140）接入；直连会因 1.16 的 `PlayerAction` 触发输入校验 `kicked_for_exploit(56)` 断开。
+- 1.16 → 1.26 的上行包由网关转换。
+- 实体和物品栏适配尚未完成；命令表和命令输出已支持。
+- 当前构建绑定 BDS 1.26.60 + LeviLamina 26.60.14，支持范围 419–2259。
 
 ## 从源码构建
 
@@ -160,7 +160,7 @@ xmake f -y -p windows -a x64 -m release --toolchain=clang-cl
 xmake -y
 ```
 
-产物在 `bin/`。不需要本地 Windows：推送后 GitHub Actions 的 `windows-latest` 会编译并上传 artifact，打 `v*` tag 时会自动打包 `CVLL-server-windows-x64.zip` 并创建 Release。
+产物输出在 `bin/`。仓库的 GitHub Actions 工作流会在 `windows-latest` 上编译并上传 artifact；推送 `v*` tag 时会自动生成 `CVLL-server-windows-x64.zip` 并创建 Release。
 
 ## 回归测试
 
