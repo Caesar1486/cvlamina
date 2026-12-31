@@ -46,8 +46,18 @@ jobs:
         with:
           llvm-version: 22
       - name: Configure
-        run: xmake f -y -p windows -a x64 -m release --toolchain=clang-cl --ll_version=${{ matrix.ll }} --bds_version=${{ matrix.bds }} --src_protocol=${{ matrix.proto }} --gateway_version=${{ matrix.gwver }}
+        env:
+          CVLL_LL_VERSION: ${{ matrix.ll }}
+          CVLL_BDS_VERSION: ${{ matrix.bds }}
+          CVLL_SRC_PROTOCOL: ${{ matrix.proto }}
+          CVLL_GATEWAY_VERSION: ${{ matrix.gwver }}
+        run: xmake f -y -p windows -a x64 -m release --toolchain=clang-cl
       - name: Build
+        env:
+          CVLL_LL_VERSION: ${{ matrix.ll }}
+          CVLL_BDS_VERSION: ${{ matrix.bds }}
+          CVLL_SRC_PROTOCOL: ${{ matrix.proto }}
+          CVLL_GATEWAY_VERSION: ${{ matrix.gwver }}
         run: xmake -y
       - name: Setup Node
         uses: actions/setup-node@v4
