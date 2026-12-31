@@ -10,7 +10,7 @@ CVLL 是 LeviLamina 原生 C++ MOD，在 1.26.60（协议 2225）的 BDS 上把 
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through port 19140 via the gateway runtime bundled with the mod; native 1.26.60 clients keep using 19132 directly. The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Client versions 1.16.201–1.26.70 (56 formal releases) passed the smoke matrix on BDS 1.26.60.
+Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through port 19140 via the gateway runtime bundled with the mod; native 1.26.60 clients keep using 19132 directly. The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. Client versions 1.16.100–1.26.70 (57 formal releases) passed the smoke matrix on BDS 1.26.60.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -25,11 +25,11 @@ Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through port 1914
 | 1.26.60 | 2225 | 服务端原生，直连 19132，不翻译 |
 | 1.26.70 / 1.26.71 | 2259 | 经网关 19140，2259 目标端字段已补齐，矩阵通过 |
 | 1.16.201 – 1.26.52 | 422 – 2224 | 经网关 19140，全部正式版本矩阵通过（StartGame + 区块同步） |
-| 1.16.100 | 419 | 核心布局与单测覆盖；不在 bedrock-protocol 的 56 版本矩阵数据源内 |
+| 1.16.100 | 419 | 经网关 19140；补 1.16.100 客户端 schema 后矩阵通过（登录、StartGame、区块同步） |
 
 MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 到 1.26.70 的全部协议）内的客户端，原生 2225 客户端不经过翻译。旧配置里写死的 `max_protocol: 431` 或 `2224` 载入时会自动升到 2259；手动改成其它值时按配置为准。
 
-56 个正式版本矩阵覆盖 1.16.201–1.26.70（按 bedrock-protocol 的正式版本表取），每个版本都检查登录、StartGame 和区块同步，结果见 `docs/matrix-1.26.60.txt`。
+57 个正式版本矩阵覆盖 1.16.100–1.26.70，每个版本都检查登录、StartGame 和区块同步；1.16.100 先由 `tools/patch_client_116100.js` 补上 bedrock-protocol 客户端 schema，结果见 `docs/matrix-0.4.1.txt`。
 
 ## 工作方式
 
@@ -38,7 +38,7 @@ MOD 接管 `min_protocol`–`max_protocol`（默认 419–2259，即 1.16.100 �
 1.26.60 原生客户端 ───────────────────────── 19132 ───────────────────────────> 同上
 ```
 
-- 网关运行库 1.4.0 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
+- 网关运行库 1.4.1 随 MOD 放在 `mods/CVLL/gateway_runtime/`，启用时复制到 `mods/CVLL/gateway/` 并 `npm install`；缺失时才回退下载 crossversion-raknet-gateway。它负责 RakNet 10 ↔ 11，把旧客户端的 `player_action` 合成 1.26 的 `PlayerAuthInput`，并按客户端实际协议号生成 Login。
 - MOD 负责 服务端协议 2225 → 客户端协议（419–431）的包翻译、地形重编码，以及挖方块。下游用 `NetworkSystem::send` 一个钩子覆盖单发、群发、广播；登录阶段在 `ServerNetworkHandler` 的 `RequestNetworkSettings` / `Login` 里识别协议号并改回 2225。每个会话保留自己的目标协议号，按 419 / 422 / 428 / 431 分别选择 StartGame 布局、资源包和 LevelChunk 编码。
 
 ## 要求
@@ -132,7 +132,6 @@ lip install github.com/Caesar1486/cvll
 - 实体、物品栏这些还没补；没有 schema 的下行包客户端收到会忽略。命令表与命令输出已经补上。
 - 支持范围是 419–2259（1.16.100 到 1.26.70），原生 2225 直通；服务端仍绑定 BDS 1.26.60 + LeviLamina 26.60.14，不能换到别的 BDS 版本。
 - 428 以上按目标协议取最近的 `BlockStatesModern.inc` 状态表（428–776，35 个版本、1320 个方块名）；1.17–1.20 的区块裁到 16 个子区块并补 256 字节尾巴，1.21+ 保留 24 个子区块原尾巴；818 以上区块和方块状态原样直通。
-- 实测为 bedrock-protocol 模拟客户端，不是真机；1.16.100（419）不在 56 版本模拟客户端的数据源里，只有核心单测覆盖。
 
 ## 从源码构建
 

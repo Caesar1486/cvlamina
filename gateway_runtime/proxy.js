@@ -58,6 +58,8 @@ const { RelayPlayer } = require('bedrock-protocol/src/relay')
 const { Versions } = require('bedrock-protocol/src/options')
 const PROTO_TO_VERSION = {}
 for (const [name, proto] of Object.entries(Versions)) if (!(proto in PROTO_TO_VERSION)) PROTO_TO_VERSION[proto] = name
+// 1.16.100（419）与 1.16.201（422）的登录和 StartGame 布局一致。
+PROTO_TO_VERSION[419] = '1.16.201'
 function versionForProtocol (proto) { return PROTO_TO_VERSION[Number(proto)] || null }
 
 function makeAuth (self, opts) {

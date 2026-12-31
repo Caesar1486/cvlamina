@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1] - 2026-12-31
+
+### Added
+
+- 支持 1.16.100（协议 419）：网关 `PROTO_TO_VERSION` 补 419 映射，登录与 StartGame 复用 1.16.201 布局，协议号保持 419。
+- `tools/patch_client_116100.js`：为 1.16.100 客户端补 bedrock-protocol schema；`smoke.yml` 增加 `1.16.100 / 19140` 用例。
+- 随包 `gateway_runtime` 升至 1.4.1。
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

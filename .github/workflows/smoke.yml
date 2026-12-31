@@ -117,6 +117,8 @@ jobs:
           npm init -y | Out-Null
           npm install --no-audit --no-fund bedrock-protocol@3.62.0
           Copy-Item ..\..\tools\smoke_bot.js .\smoke_bot.js
+          node ..\..\tools\patch_client_116100.js
+          if ($LASTEXITCODE -ne 0) { throw "patch 1.16.100 client schema failed" }
           Pop-Location
 
           $cases = @(
@@ -175,7 +177,8 @@ jobs:
             @{ ver = '1.17.0'; port = 19140; name = 'Gw1170' },
             @{ ver = '1.16.220'; port = 19140; name = 'Gw116220' },
             @{ ver = '1.16.210'; port = 19140; name = 'Gw116210' },
-            @{ ver = '1.16.201'; port = 19140; name = 'Gw116201' }
+            @{ ver = '1.16.201'; port = 19140; name = 'Gw116201' },
+            @{ ver = '1.16.100'; port = 19140; name = 'Gw116100' }
           )
           $fail = 0
           foreach ($c in $cases) {
