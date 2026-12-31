@@ -234,8 +234,8 @@ class GatewayPlayer extends RelayPlayer {
         return
       }
       if (name === 'resource_pack_client_response' && upstreamProtocol >= 2168) {
-        // 1.26.40 起 status 3 表示 completed（布局也变了），老客户端回包不能原样透传。
-        this.upstream?.queue('resource_pack_client_response', { response_status: 3, resourcepackids: [] })
+        // 1.26.40 起响应布局多了 response_status_name，老客户端回包必须改写成 1.26 原生格式。
+        this.upstream?.queue('resource_pack_client_response', { response_status: 'completed', response_status_name: 'resourcepackstackfinished', resourcepackids: [] })
         return
       }
       if (name === 'resource_pack_client_response' && (this._protocol || 0) >= 2168) {
