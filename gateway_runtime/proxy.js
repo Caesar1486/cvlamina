@@ -185,6 +185,10 @@ class GatewayPlayer extends RelayPlayer {
 
   _pumpAuth () {
     if (!this._rid) return
+    // 合成的 PlayerAuthInput 按上游 BDS 版本（1.26.x）编码；会话声明的是旧协议时
+    // BDS 会按声明协议解析并判定包体非法，连接在进服约 1 秒后被直接断开。
+    // 只给原生协议会话发送，旧协议客户端的进服与区块同步不依赖这个包。
+    if (this._protocol && this._protocol !== upstreamProtocol) return
     let action = null
     let block = null
     let face = 0
@@ -311,8 +315,10 @@ relay.on('join', (down, up) => {
     protocol: down._protocol || up.options?.protocolVersion, version: down._clientVersion || up.options?.version, handshake_ms: Date.now() - down._connectedAt,
     upstream: cfg.upstream_version })
   const downVersion = down._clientVersion || cfg.downstream_version || '1.16.201'
-  up.serializer = createSerializer(downVersion)
-  up.deserializer = createDeserializer(downVersion)
+  // CVLL 的登录钩子把协议号改回 BDS 原生版本，上游 BDS 按原生布局读包；
+  // 所以发往上游的包必须用原生版本重新编码，不能沿用客户端旧协议布局。
+  up.serializer = createSerializer(upstreamVersion)
+  up.deserializer = createDeserializer(upstreamVersion)
   up.on('error', (e) => logLine({ event: 'upstream_error', address: down.connection.address, error: e.message }))
   up.on('close', (r) => logLine({ event: 'upstream_close', address: down.connection.address, reason: String(r || '') }))
 })

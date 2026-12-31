@@ -12,6 +12,11 @@
 - 1.17–1.26 旧协议（440–2224）现代翻译接入：`BlockStatesModern.inc`（428–776，35 个版本、1320 个方块名，由 CVES 的 `block_states` 生成）、`stateForNameModern` / `fallbackStateModern`、`remapChunkV8Modern`（1.17–1.20 裁到 16 个 section + 256 字节尾巴，1.21+ 保留 24 个 section 与原尾巴），`LevelChunk` / `UpdateBlock` 按目标协议重映射，`BlockSampler` 增加现代采样回调，`Hooks` 接入 `mapBlockStateFor` / `resolveBlockFor`。
 - `tests/core_tests.cpp` 新增 `testAvailableCommands422`、`testStartGameModernVersions`、`testPackBuildersByVersion`、`testModernPacketLayouts`、`testModernChunkMapping`、`testAvailableCommandsModern`，当前共 327 项通过。
 
+### Fixed
+
+- `gateway_runtime/proxy.js`：上行包（客户端 → BDS）改用原生 1.26 序列化器重新编码，不再按客户端旧协议布局发给 BDS；CVLL 登录钩子已经把会话协议改回 BDS 原生协议，旧布局会在解析阶段错位。
+- `gateway_runtime/proxy.js`：翻译会话（声明协议不等于上游 BDS 协议）不再向 BDS 发送合成的 `PlayerAuthInput`。该包按上游 1.26.x 布局编码，BDS 会按会话声明的旧协议解析并判定非法，导致 1.26.30（1001）这类能解析 StartGame 的客户端进服约 1 秒后被断开；原生协议会话不受影响。
+
 ### Changed
 
 - 配置默认接管区间改为 `min_protocol=419`、`max_protocol=2224`（1.16.100 到 1.26.60 之前）；旧默认 419–431 载入时自动升到 2224。`Hooks.cpp` 按会话表里的客户端协议号翻译。
