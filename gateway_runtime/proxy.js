@@ -121,6 +121,9 @@ Client.prototype.connect = function () {
     if (name === 'login') {
       logLine({ event: 'upstream_login_write', real, sent: real, options_protocol: this.options?.protocolVersion, transport: this.options?.transport })
       params = { ...params, protocol_version: real }
+    } else if (name === 'request_network_settings') {
+      logLine({ event: 'upstream_req_net_write', real, sent: real, options_protocol: this.options?.protocolVersion })
+      params = { ...params, client_protocol: real }
     }
     return w(name, params)
   }
