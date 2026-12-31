@@ -36,8 +36,8 @@ function patchBedrockProtocol () {
   if (!src.includes('options.realProtocol')) {
     src = src.replace('const client = new Client(options)', 'options.realProtocol = ds._protocol\n    const client = new Client(options)')
   }
-  if (!src.includes('CVLLProtocol')) {
-    src = src.replace('client.options.skinData = ds.skinData', 'client.options.skinData = { ...(ds.skinData || {}), CVLLProtocol: ds._protocol || 0 }')
+  if (!src.includes('CVLL:')) {
+    src = src.replace('client.options.skinData = ds.skinData', 'client.options.skinData = { ...(ds.skinData || {}), DeviceModel: (\'CVLL:\' + (ds._protocol || 0)) }')
   }
   if (!src.includes('__cvllGLog')) {
     src = src.replace('const client = new Client(options)', 'const client = new Client(options)\n    const __cvllGLog = (o) => global.__cvllGatewayLog && global.__cvllGatewayLog(o)\n    client.conLog = (...a) => __cvllGLog({ event: \'upstream_client\', msg: a.map(String).join(\' \') })\n    client.on(\'loggingIn\', () => __cvllGLog({ event: \'upstream_logging_in\' }))\n    client.on(\'disconnect\', (p) => __cvllGLog({ event: \'upstream_disconnect_packet\', message: p && p.message }))\n    client.on(\'error\', (e) => __cvllGLog({ event: \'upstream_client_error\', error: e.message }))\n    client.on(\'close\', (r) => __cvllGLog({ event: \'upstream_client_close\', reason: String(r || \'\') }))\n    client.on(\'join\', () => __cvllGLog({ event: \'upstream_client_join\' }))')

@@ -60,21 +60,17 @@ private:
     std::vector<std::uint8_t> mData;
 };
 
-int cvllProtocolFromRequest(::ConnectionRequest& req) {
-    std::string text = req.toString();
-    std::string key = "\"CVLLProtocol\":";
-    auto        pos = text.find(key);
-    if (pos == std::string::npos) return 0;
-    pos += key.size();
-    while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t')) ++pos;
+int cvllProtocolFromRequest(::ConnectionRequest const& req) {
+    std::string model = req.getDeviceModel();
+    constexpr std::string_view prefix = "CVLL:";
+    if (model.size() <= prefix.size() || model.compare(0, prefix.size(), prefix) != 0) return 0;
     int value = 0;
-    bool any = false;
-    while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') {
-        value = value * 10 + (text[pos] - '0');
-        any = true;
-        ++pos;
+    for (std::size_t i = prefix.size(); i < model.size(); ++i) {
+        char c = model[i];
+        if (c < '0' || c > '9') return 0;
+        value = value * 10 + (c - '0');
     }
-    return any ? value : 0;
+    return value;
 }
 
 bool translateForSession(std::string const& key, ::Packet const& packet, std::vector<std::uint8_t>& out) {
