@@ -71,7 +71,7 @@ jobs:
           $props = $props -replace '(?m)^online-mode=.*$', 'online-mode=false'
           $props = $props -replace '(?m)^white-list=.*$', 'white-list=false'
           $props = $props -replace '(?m)^allow-list=.*$', 'allow-list=false'
-          $props = $props -replace '(?m)^transport=.*$', 'transport=raknet'
+          $props = $props -replace '(?m)^transport=.*$', 'transport=nethernet'
           $props = $props -replace '(?m)^server-port=.*$', 'server-port=19132'
           $props = $props -replace '(?m)^server-portv6=.*$', 'server-portv6=19133'
           $props = $props -replace '(?m)^view-distance=.*$', 'view-distance=4'
@@ -118,7 +118,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path smoke-bot | Out-Null
           Push-Location smoke-bot
           npm init -y | Out-Null
-          npm install --no-audit --no-fund bedrock-protocol@3.59.0
+          npm install --no-audit --no-fund bedrock-protocol@3.62.0
           Copy-Item ..\tools\smoke_bot.js .\smoke_bot.js
           Pop-Location
 
@@ -135,7 +135,8 @@ jobs:
           $fail = 0
           foreach ($c in $cases) {
             Write-Host "=== $($c.ver) -> $($c.port) ==="
-            & node smoke-bot\smoke_bot.js $c.ver $c.port $c.name 18000
+            $transport = if ($c.port -eq 19132) { 'nethernet' } else { 'raknet' }
+            & node smoke-bot\smoke_bot.js $c.ver $c.port $c.name 18000 $transport
             if ($LASTEXITCODE -ne 0) { $fail++ }
             Start-Sleep -Seconds 2
           }

@@ -32,7 +32,7 @@ function patchBedrockProtocol () {
 }
 patchBedrockProtocol()
 
-const { Relay } = require('bedrock-protocol')
+const { Relay, ping } = require('bedrock-protocol')
 const { Client } = require('bedrock-protocol/src/client')
 const { createSerializer, createDeserializer } = require('bedrock-protocol/src/transforms/serializer')
 const { RelayPlayer } = require('bedrock-protocol/src/relay')
@@ -298,13 +298,22 @@ class GatewayPlayer extends RelayPlayer {
   }
 }
 
+const upstreamTransport = cfg.upstream_transport || 'nethernet'
+const upstreamDestination = {
+  host: cfg.upstream_host || '127.0.0.1',
+  port: cfg.upstream_port || 19132,
+  offline: true,
+  transport: upstreamTransport
+}
+if (upstreamTransport === 'nethernet') upstreamDestination.nethernet = { signalling: 'lan' }
+
 const relay = new Relay({
   host: cfg.listen_host || '0.0.0.0',
   port: cfg.listen_port || 19134,
   version: cfg.downstream_version || '1.16.201',
   offline: true,
   upstreamVersion: cfg.upstream_version || '1.26.60',
-  destination: { host: cfg.upstream_host || '127.0.0.1', port: cfg.upstream_port || 19132, offline: true },
+  destination: upstreamDestination,
   logging: !!cfg.packet_log,
   omitParseErrors: true,
   relayPlayer: GatewayPlayer
@@ -326,6 +335,22 @@ relay.on('error', (e) => logLine({ event: 'relay_error', error: e.stack || Strin
 process.on('uncaughtException', (e) => logLine({ event: 'uncaught', error: e.stack || String(e) }))
 process.on('unhandledRejection', (e) => logLine({ event: 'unhandled', error: String(e) }))
 
-relay.listen()
-console.log(`[gateway] listening ${cfg.listen_host || '0.0.0.0'}:${cfg.listen_port || 19134} -> ${cfg.upstream_host || '127.0.0.1'}:${cfg.upstream_port || 19132}`)
-logLine({ event: 'start', listen: cfg.listen_port, upstream: cfg.upstream_port, downstream: cfg.downstream_version, upstream_version: cfg.upstream_version })
+async function startRelay () {
+  if (upstreamTransport === 'nethernet') {
+    try {
+      const ad = await ping({ transport: 'nethernet', host: cfg.upstream_host || '127.0.0.1', timeout: 10000 })
+      if (ad && ad.networkId != null) {
+        upstreamDestination.nethernet.networkId = ad.networkId
+        logLine({ event: 'upstream_nether_discovered', networkId: String(ad.networkId), motd: ad.motd, version: ad.gameVersion })
+      } else {
+        logLine({ event: 'upstream_nether_no_ad' })
+      }
+    } catch (e) {
+      logLine({ event: 'upstream_nether_discover_error', error: e.message || String(e) })
+    }
+  }
+  relay.listen()
+  console.log(`[gateway] listening ${cfg.listen_host || '0.0.0.0'}:${cfg.listen_port || 19134} -> ${cfg.upstream_host || '127.0.0.1'}:${cfg.upstream_port || 19132} (${upstreamTransport})`)
+  logLine({ event: 'start', listen: cfg.listen_port, upstream: cfg.upstream_port, upstream_transport: upstreamTransport, downstream: cfg.downstream_version, upstream_version: cfg.upstream_version })
+}
+startRelay().catch((e) => { logLine({ event: 'start_error', error: e.stack || String(e) }); process.exit(1) })

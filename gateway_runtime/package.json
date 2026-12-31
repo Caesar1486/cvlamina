@@ -1,10 +1,10 @@
 {
   "name": "crossversion-raknet-gateway",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "main": "proxy.js",
   "dependencies": {
-    "bedrock-protocol": "3.59.0",
+    "bedrock-protocol": "3.62.0",
     "jsp-raknet": "2.2.0"
   }
 }

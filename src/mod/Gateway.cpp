@@ -79,6 +79,7 @@ void writeGatewayConfig(std::filesystem::path const& dir, ModConfig const& cfg) 
         << "  \"upstream_port\": " << upstream << ",\n"
         << "  \"downstream_version\": \"1.21.20\",\n"
         << "  \"upstream_version\": \"1.26.60\",\n"
+        << "  \"upstream_transport\": \"nethernet\",\n"
         << "  \"login_protocol\": 712,\n"
         << "  \"auto_restart\": false,\n"
         << "  \"log_file\": \"connections.log\",\n"
