@@ -115,7 +115,7 @@ jobs:
           $props = $props -replace '(?m)^allow-cheats=.*$', 'allow-cheats=true'
           Set-Content server.properties -Value $props -Encoding ascii
 
-          $proc = Start-Process -FilePath ".\bedrock_server_mod.exe" -RedirectStandardOutput server.out -RedirectStandardError server.err -PassThru -WindowStyle Hidden
+          $proc = Start-Process -FilePath ".\bedrock_server_mod.exe" -WorkingDirectory (Get-Location).Path -RedirectStandardOutput server.out -RedirectStandardError server.err -PassThru -WindowStyle Hidden
           $proc.Id | Out-File bds.pid -Encoding ascii
           $ready = $false
           for ($i = 0; $i -lt 90; $i++) {
