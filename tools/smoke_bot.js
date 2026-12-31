@@ -3,6 +3,7 @@ const version = process.argv[2] || '1.16.220'
 const port = Number(process.argv[3] || 19140)
 const name = process.argv[4] || ('Bot' + version.replace(/\./g, ''))
 const timeoutMs = Number(process.argv[5] || 18000)
+const transport = process.argv[6] || 'raknet'
 let joined = false, gotStart = false, chunks = 0, spawned = false, ended = false
 const events = []
 const t0 = Date.now()
@@ -17,7 +18,27 @@ function finish (reason) {
 }
 let client
 try {
-  client = createClient({ host: '127.0.0.1', port, username: name, version, offline: true, skipPing: true, autoInitPlayer: true, connectTimeout: 8000, compressionAlgorithm: 'deflate', compressionLevel: 1, compressionThreshold: 256 })
+  const options = {
+    host: '127.0.0.1',
+    port,
+    username: name,
+    version,
+    offline: true,
+    autoInitPlayer: true,
+    connectTimeout: 15000,
+    compressionAlgorithm: 'deflate',
+    compressionLevel: 1,
+    compressionThreshold: 256,
+    raknetBackend: 'jsp-raknet'
+  }
+  if (transport === 'nethernet') {
+    options.transport = 'nethernet'
+    options.nethernet = { signalling: 'lan' }
+    options.pingTimeout = 10000
+  } else {
+    options.skipPing = true
+  }
+  client = createClient(options)
 } catch (e) { console.error('CREATE_FAIL', e.stack || e); process.exit(2) }
 client.on('join', () => { joined = true; events.push('join'); log({ event: 'join' }) })
 client.on('start_game', (p) => { gotStart = true; events.push('start_game'); log({ event: 'start_game', runtime_id: p.runtime_entity_id, gamemode: p.player_gamemode, pos: p.player_position || p.spawn || p.spawn_position, tick: p.current_tick }) })

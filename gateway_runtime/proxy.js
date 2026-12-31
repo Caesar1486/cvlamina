@@ -316,6 +316,7 @@ const relay = new Relay({
   destination: upstreamDestination,
   logging: !!cfg.packet_log,
   omitParseErrors: true,
+  raknetBackend: 'jsp-raknet',
   relayPlayer: GatewayPlayer
 })
 
@@ -349,8 +350,8 @@ async function startRelay () {
       logLine({ event: 'upstream_nether_discover_error', error: e.message || String(e) })
     }
   }
-  relay.listen()
+  await relay.listen()
   console.log(`[gateway] listening ${cfg.listen_host || '0.0.0.0'}:${cfg.listen_port || 19134} -> ${cfg.upstream_host || '127.0.0.1'}:${cfg.upstream_port || 19132} (${upstreamTransport})`)
   logLine({ event: 'start', listen: cfg.listen_port, upstream: cfg.upstream_port, upstream_transport: upstreamTransport, downstream: cfg.downstream_version, upstream_version: cfg.upstream_version })
 }
-startRelay().catch((e) => { logLine({ event: 'start_error', error: e.stack || String(e) }); process.exit(1) })
+startRelay().catch((e) => { logLine({ event: 'start_error', error: e.stack || String(e) }); console.error(e); process.exit(1) })
