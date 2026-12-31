@@ -170,15 +170,22 @@ LL_TYPE_INSTANCE_HOOK(
 ) {
     if (packet) {
         int proto = packet->mClientNetworkVersion;
+        int cvllProto = 0;
+        if (packet->mConnectionRequest) {
+            cvllProto = packet->mConnectionRequest->getData("CVLLProtocol").asInt(0);
+        }
         CVLLMod::getInstance().getSelf().getLogger().info(
             "[hook] login proto=" + std::to_string(proto) + " range=" + std::to_string(inRange(proto)) +
-            " key=" + source.getIPAndPort()
+            " cvll=" + std::to_string(cvllProto) + " key=" + source.getIPAndPort()
         );
-        if (inRange(proto)) {
+        if (inRange(cvllProto)) {
+            // 网关以 1.26 原生包登录（ConnectionRequest 已按 1.26 解析完成），
+            // 目标旧协议放在 CVLLProtocol 里，仅用于下行翻译。
+            rememberSession(source.getIPAndPort(), cvllProto);
+        } else if (inRange(proto)) {
             rememberSession(source.getIPAndPort(), proto);
             packet->mClientNetworkVersion = kSrcVer;
         } else if (proto == kSrcVer) {
-            // 新客户端直接来登录：同一个 ip:port 之前可能是旧会话，撤掉标记
             forgetSession(source.getIPAndPort());
         }
     }

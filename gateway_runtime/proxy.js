@@ -36,6 +36,9 @@ function patchBedrockProtocol () {
   if (!src.includes('options.realProtocol')) {
     src = src.replace('const client = new Client(options)', 'options.realProtocol = ds._protocol\n    const client = new Client(options)')
   }
+  if (!src.includes('CVLLProtocol')) {
+    src = src.replace('client.options.skinData = ds.skinData', 'client.options.skinData = { ...(ds.skinData || {}), CVLLProtocol: ds._protocol || 0 }')
+  }
   if (!src.includes('__cvllGLog')) {
     src = src.replace('const client = new Client(options)', 'const client = new Client(options)\n    const __cvllGLog = (o) => global.__cvllGatewayLog && global.__cvllGatewayLog(o)\n    client.conLog = (...a) => __cvllGLog({ event: \'upstream_client\', msg: a.map(String).join(\' \') })\n    client.on(\'loggingIn\', () => __cvllGLog({ event: \'upstream_logging_in\' }))\n    client.on(\'disconnect\', (p) => __cvllGLog({ event: \'upstream_disconnect_packet\', message: p && p.message }))\n    client.on(\'error\', (e) => __cvllGLog({ event: \'upstream_client_error\', error: e.message }))\n    client.on(\'close\', (r) => __cvllGLog({ event: \'upstream_client_close\', reason: String(r || \'\') }))\n    client.on(\'join\', () => __cvllGLog({ event: \'upstream_client_join\' }))')
   }
@@ -114,27 +117,9 @@ if (!cfg.gateway_enabled) {
 // BDS 的 crossversion 插件会把它改回 2225，并按 422 翻译下行包。
 const origConnect = Client.prototype.connect
 Client.prototype.connect = function () {
-  const real = this.options.realProtocol || this._realProtocol || cfg.login_protocol || 422
-  this._realProtocol = real
-  const w = this.write.bind(this)
-  this.write = (name, params) => {
-    if (name === 'login') {
-      logLine({ event: 'upstream_login_write', real, sent: real, options_protocol: this.options?.protocolVersion, transport: this.options?.transport })
-      params = { ...params, protocol_version: real }
-    } else if (name === 'request_network_settings') {
-      logLine({ event: 'upstream_req_net_write', real, sent: real, options_protocol: this.options?.protocolVersion })
-      params = { ...params, client_protocol: real }
-    }
-    return w(name, params)
-  }
-  const q = this.queue.bind(this)
-  this.queue = (name, params) => {
-    if (name === 'request_network_settings') {
-      logLine({ event: 'upstream_req_net_queue', real, sent: real, options_protocol: this.options?.protocolVersion })
-      params = { ...params, client_protocol: real }
-    }
-    return q(name, params)
-  }
+  // 上游始终以网关自身的 1.26 协议登录 BDS，ConnectionRequest 才能按 1.26 正确解析；
+  // 目标旧协议通过 skinData 的 CVLLProtocol 字段带给 CVLL，登录后只翻译下行。
+  logLine({ event: 'upstream_native_connect', version: this.options?.version, protocol: this.options?.protocolVersion, transport: this.options?.transport })
   return origConnect.call(this)
 }
 
