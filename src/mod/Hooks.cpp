@@ -152,7 +152,8 @@ LL_TYPE_INSTANCE_HOOK(
         " key=" + source.getIPAndPort()
     );
     if (inRange(proto)) {
-        rememberSession(source.getIPAndPort(), proto);
+        // 网关上游握手阶段仍按 1.26 原生布局读 NetworkSettings，不能太早把会话标成旧协议；
+        // 等 Login 包到达再登记，从 play_status/StartGame 起才翻译下行包。
         const_cast<RequestNetworkSettingsPacket&>(packet).mClientNetworkVersion = kSrcVer;
     }
     origin(source, packet);
