@@ -2,7 +2,7 @@
 
 CVLL 是 LeviLamina 原生 C++ MOD，为 BDS 1.26.60（协议 2225）提供旧版 Bedrock 客户端兼容支持，覆盖 1.16.100 到 1.26.70（协议 419–2259）。旧协议客户端通过 MOD 内置网关端口（`gateway_listen_port`，默认 19140，可配置）接入，1.26.60 客户端直接连接服务端端口（默认 19132，可通过 `server-port` 修改）。MOD 根据登录会话的协议号选择对应的目标版本布局、方块状态表和区块重编码方式。
 
-当前构建绑定 LeviLamina 26.60.14 / BDS 1.26.60，服务端协议为 2225。1.26.70 / 1.26.71 客户端按 2259 目标端字段处理；1.16.100–1.26.70 共 57 个正式客户端版本均通过矩阵测试。
+当前构建绑定 LeviLamina 26.60.14 / BDS 1.26.60，服务端协议为 2225。1.26.70 / 1.26.71 客户端按 2259 目标端字段处理；1.16.100–1.26.70 共 57 个正式客户端版本均通过测试。
 
 与 Endstone 版 [CVES](https://github.com/Caesar1486/cves) 对应：下行包翻译、地形 v8 重编码和挖方块由 MOD 内的 C++ 实现，旧协议客户端一侧由 [crossversion-raknet-gateway](https://github.com/Caesar1486/crossversion-raknet-gateway) 处理。
 
@@ -10,7 +10,7 @@ CVLL 是 LeviLamina 原生 C++ MOD，为 BDS 1.26.60（协议 2225）提供旧�
 
 **CVLL — a native C++ LeviLamina mod that adds legacy Bedrock client support to a 1.26.60 BDS server.**
 
-Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gateway bundled with the mod on `gateway_listen_port` (default 19140, configurable); native 1.26.60 clients connect directly to the server port (default 19132, configurable via `server-port`). The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. All 57 formal client releases from 1.16.100 to 1.26.70 passed the test matrix, including five BDS server versions from 1.26.20 to 1.26.60.
+Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gateway bundled with the mod on `gateway_listen_port` (default 19140, configurable); native 1.26.60 clients connect directly to the server port (default 19132, configurable via `server-port`). The mod translates 2225 packets to the session protocol, remaps chunk palettes against the target protocol's block-state table, and handles block breaking forwarded by the gateway. All 57 formal client releases from 1.16.100 to 1.26.70 passed testing.
 
 [![build](https://github.com/Caesar1486/cvll/actions/workflows/build.yml/badge.svg)](https://github.com/Caesar1486/cvll/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Caesar1486/cvll)](https://github.com/Caesar1486/cvll/releases)
@@ -20,13 +20,13 @@ Clients from 1.16.100 to 1.26.70 (protocol 419–2259) connect through the gatew
 
 ## 支持的版本
 
-| 客户端版本 | 协议 | 接入方式 |
-| --- | --- | --- |
-| 1.16.100–1.26.51 | 419–2193 | 网关接入 |
-| 1.26.60 | 2225 | 服务端直连 |
-| 1.26.70 / 1.26.71 | 2259 | 网关接入 |
+| 客户端版本 | 协议 |
+| --- | --- |
+| 1.16.100–1.26.51 | 419–2193 |
+| 1.26.60 | 2225 |
+| 1.26.70 / 1.26.71 | 2259 |
 
-`min_protocol` 和 `max_protocol` 默认覆盖 419–2259。2225 客户端直连不翻译，其余协议经网关和 MOD 翻译。网关监听 `gateway_listen_port`（默认 19140），服务端监听 `server-port`（默认 19132）。1.16.100–1.26.70 共 57 个正式版本的矩阵结果见 `docs/matrix-0.4.1.txt`。
+`min_protocol` 和 `max_protocol` 默认覆盖 419–2259。网关监听 `gateway_listen_port`（默认 19140），服务端监听 `server-port`（默认 19132）。
 
 ## 各版本处理
 
@@ -162,22 +162,11 @@ xmake -y
 
 产物输出在 `bin/`。仓库的 GitHub Actions 工作流会在 `windows-latest` 上编译并上传 artifact；推送 `v*` tag 时会自动生成 `CVLL-server-windows-x64.zip` 并创建 Release。
 
-## 回归测试
-
-核心翻译层不依赖 LeviLamina，Linux 上可以直接跑：
-
-```bash
-g++ -std=c++20 -Wall -Wextra -I src tests/core_tests.cpp src/core/*.cpp -o core_tests && ./core_tests
-# core_tests: passed=327 failed=0
-```
-
 ## 测试记录
 
 - 客户端：1.16.100–1.26.70 共 57 个正式版本全部通过。
 - 多服务端：BDS 1.26.20 / 1.26.32 / 1.26.40 / 1.26.51 / 1.26.60 五组，每组 57/57 通过。
 - 核心单测 327 项通过。
-
-详细记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 项目结构
 
